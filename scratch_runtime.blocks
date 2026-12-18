@@ -1,0 +1,822 @@
+def initAPI():
+    clear(frames)
+    clear(handles)
+    clear(fileIds)
+    clear(staged)
+    clear(cap)
+    clear(control)
+    clear(widget)
+    clear(caption)
+    clear(capMarks)
+    clear(cx)
+    clear(cy)
+    clear(cw)
+    clear(chh)
+    revision=0
+    clear(modes)
+    clear(offsets)
+    clear(events)
+    clear(rawEvents)
+    clear(heldKeys)
+    inputTurn=0
+    clear(timers)
+    clear(periods)
+    clear(deadlines)
+    captured=0
+    pressed=0
+    procAddr=0
+    skipBP=0
+    clear(objects)
+    clear(keys)
+    quit=0
+    win=0
+    paint=0
+    gfx=0
+    initScreen()
+
+def unpack(p):
+    read(p,4)
+    fl=value
+    read(p+4,4)
+    fe=value//1048576%2048
+    fv=value%1048576*4294967296+fl
+    sign=1-2*(value>=2147483648)
+    if fe==2047:fail('nonfinite double')
+    elif fe!=0:fv+=4503599627370496
+    else:fe=1
+    fv=sign*fv/4503599627370496
+    while fe>1023:
+        fv=fv*2
+        fe-=1
+    while fe<1023 and fv!=0:
+        fv=fv/2
+        fe+=1
+
+def pack(p,x):
+    fv=abs(x)
+    fe=1023
+    if fv==0:fe=0
+    else:
+        while fv>=2 and fe<2047:
+            fv=fv/2
+            fe+=1
+        while fv<1 and fe>1:
+            fv=fv*2
+            fe-=1
+        if fv<1:fe=0
+        else:fv-=1
+    fv=fv*4503599627370496
+    store(p,4,fv%4294967296)
+    store(p+4,4,fv//4294967296+1048576*fe+(x<0)*2147483648)
+
+def floating():
+    if op==298:
+        if rm<0:
+            read(addr,4)
+            operand=value
+        xmm[g]=(operand+2147483648)%4294967296-2147483648
+    elif op==273:
+        if rm<0:pack(addr,xmm[g])
+        else:xmm[rm]=xmm[g]
+    else:
+        if rm<0:unpack(addr)
+        else:fv=xmm[rm]
+        if op==272:xmm[g]=fv
+        elif op==300:
+            if fv<0:reg[g]=ceiling(fv)%4294967296
+            else:reg[g]=floor(fv)%4294967296
+        elif op==337:xmm[g]=sqrt(fv)
+        elif op==344:xmm[g]=xmm[g]+fv
+        elif op==348:xmm[g]=xmm[g]-fv
+        elif op==345:xmm[g]=xmm[g]*fv
+        elif op==350:xmm[g]=xmm[g]/fv
+        elif op==302:
+            # UCOMISD over finite values: CF means below, including across zero.
+            # Integer compare() instead interprets negative words as unsigned.
+            flags=(xmm[g]>fv)-(xmm[g]<fv)
+            carry=0+(xmm[g]<fv)
+        else:fail(join('SSE ',op))
+
+def allocate(n):
+    amount=ceiling(n/16)*16
+    if amount<16:amount=16
+    ptr=0
+    ai=0
+    while ai<size(freeN) and ptr==0:
+        if freeN[ai]>=amount:
+            ptr=freeP[ai]
+            freeP[ai]=ptr+amount
+            freeN[ai]=freeN[ai]-amount
+        ai+=1
+    if ptr==0 and heap+amount<=4194304:
+        ptr=heap
+        heap+=amount
+    if ptr!=0:
+        append(alloc,ptr)
+        append(sizes,amount)
+
+def release(p):
+    if p!=0:
+        fi=find(alloc,p)
+        if fi<0:fail('invalid free')
+        else:
+            append(freeP,p)
+            append(freeN,sizes[fi])
+            drop(alloc,fi)
+            drop(sizes,fi)
+
+def copyBytes(to,src,n):
+    if n>4194304:fail('copy size')
+    else:
+        ci=0
+        while ci<n:
+            cj=ci
+            if to>src:cj=n-1-ci
+            read(src+cj,1)
+            store(to+cj,1,value)
+            ci+=1
+
+def character(c):
+    decoded=''
+    token=''
+    if c<128:
+        decoded=ascii[c]
+        token=marks[c]
+        utfNeed=0
+    elif c>=192:
+        utfNeed=1+(c>=224)+(c>=240)
+        utfValue=c%pow2[6-utfNeed]
+    elif utfNeed>0:
+        utfValue=utfValue*64+c%64
+        utfNeed-=1
+        if utfNeed==0:
+            if utfValue>=65536:decoded='�'
+            else:decoded=letter(unicode[utfValue//256],utfValue%256)
+            token=decoded
+    else:
+        decoded='�'
+        token='?'
+
+def newline():
+    append(lines,'')
+    if size(lines)>2048:drop(lines,0)
+
+def displayText(s,chars):
+    output=join(output,s)
+    oi=0
+    while oi<length(chars):
+        oc=letter(chars,oi)
+        if streq(oc,ascii[27]):esc=1
+        elif esc==1 and oc=='[':esc=2
+        elif esc==2 and oc=='2':esc=3
+        elif esc>0:
+            if esc==3 and oc=='J':
+                clear(lines)
+                newline()
+            esc=0
+        elif streq(oc,ascii[10]):newline()
+        elif not streq(oc,ascii[13]):
+            if length(tail(lines))>=118:newline()
+            if streq(oc,ascii[9]):oc='    '
+            lines[size(lines)-1]=join(tail(lines),oc)
+        oi+=1
+    dirty=1
+    reg[0]=length(s)
+
+def printText(s):
+    displayText(s,s)
+
+def getInput(fmt,dest):
+    if fmt!='raw':
+        while inputAt<size(inputBytes) and inputBytes[inputAt] in [9,10,11,12,13,32]:inputAt+=1
+    if inputAt>=size(inputBytes):
+        if eof==1:reg[0]=4294967295
+        else:
+            inputNeed=inputAt
+            status='input'
+    elif fmt=='raw' or fmt=='%c':
+        if fmt=='raw':reg[0]=inputBytes[inputAt]
+        else:
+            store(dest,1,inputBytes[inputAt])
+            reg[0]=1
+        inputAt+=1
+    else:
+        inputStart=inputAt
+        neg=1
+        if inputBytes[inputAt]==45:neg=-1
+        if inputBytes[inputAt] in [43,45]:inputAt+=1
+        num=0
+        digits=0
+        while inputAt<size(inputBytes) and inputBytes[inputAt]>=48 and inputBytes[inputAt]<=57:
+            num=num*10+inputBytes[inputAt]-48
+            inputAt+=1
+            digits+=1
+        reg[0]=0
+        if inputAt==size(inputBytes) and eof==0:
+            inputNeed=inputAt
+            inputAt=inputStart
+            status='input'
+        elif digits>0:
+            store(dest,4,neg*num)
+            reg[0]=1
+
+def runtime(name):
+    api=name
+    a=reg[1]
+    b=reg[2]
+    u=reg[8]
+    h=reg[9]
+    reg[0]=0
+    if name=='exit':
+        exitCode=(a+2147483648)%4294967296-2147483648
+        status='exited'
+        dirty=1
+    elif name=='printf':
+        string(a)
+        if text=='%s':
+            string(b)
+            displayText(text,marked)
+        elif text=='%d':printText((b+2147483648)%4294967296-2147483648)
+        elif text=='%g':formatDouble(xmm[1])
+        else:displayText(text,marked)
+    elif name=='putchar':
+        utfNeed=outNeed
+        utfValue=outValue
+        character(a%256)
+        outNeed=utfNeed
+        outValue=utfValue
+        displayText(decoded,token)
+        reg[0]=a%256
+    elif name=='getchar':getInput('raw',0)
+    elif name=='scanf':
+        string(a)
+        getInput(text,b)
+    elif name=='__iob_func':reg[0]=6128
+    elif name=='fflush':
+        if a==6128:
+            while inputAt<size(inputBytes) and inputBytes[inputAt] in [9,10,13,32]:inputAt+=1
+            clear(keys)
+    elif name=='malloc':
+        allocate(a)
+        reg[0]=ptr
+    elif name=='free':release(a)
+    elif name=='realloc':
+        allocate(b)
+        if ptr!=0 and a!=0:
+            old=sizes[find(alloc,a)]
+            if old>b:old=b
+            copyBytes(ptr,a,old)
+            release(a)
+        reg[0]=ptr
+    elif name=='memmove':
+        copyBytes(a,b,u)
+        reg[0]=a
+    elif name=='strlen':
+        string(a)
+        reg[0]=si
+    elif name=='strcmp':
+        si=0
+        while si<524288:
+            read(a+si,1)
+            ch=value
+            read(b+si,1)
+            if ch!=value or ch==0:
+                reg[0]=(ch-value)%4294967296
+                si=524288
+            else:si+=1
+    elif name=='srand':seed=a
+    elif name=='rand':
+        seed=(seed*214013+2531011)%4294967296
+        reg[0]=seed//65536%32768
+    elif name=='_time64':reg[0]=floor(timerDate()*86400+946684800)
+    elif name=='tolower':reg[0]=a%256+32*(a>=65 and a<=90)
+    elif name=='toupper':reg[0]=a%256-32*(a>=97 and a<=122)
+    elif name=='isalpha':reg[0]=0+((a>=65 and a<=90) or (a>=97 and a<=122))
+    elif name=='sin':xmm[0]=sin(xmm[0]*57.29577951308232)
+    elif name=='cos':xmm[0]=cos(xmm[0]*57.29577951308232)
+    elif name=='tan':xmm[0]=tan(xmm[0]*57.29577951308232)
+    elif name=='Sleep':
+        wake=clock()+a/1000
+        status='sleep'
+    elif name=='_kbhit':reg[0]=0+(size(keys)>0)
+    elif name=='_getch':
+        if size(keys)==0:status='key'
+        else:
+            reg[0]=keys[0]
+            drop(keys,0)
+    elif name in ['fopen','fclose','fread','fwrite','fprintf','fscanf']:fileAPI(name)
+    else:windowAPI(name)
+
+def debuggerAction(cmd):
+    if cmd=='pause' and status in ['running','sleep','window','key','input','dialog']:
+        resumeState=status
+        status='paused'
+    elif cmd=='stop':status='stopped'
+    elif cmd=='run' and status=='paused':
+        skipBP=1
+        status=resumeState
+    elif cmd=='step' and status=='paused' and resumeState=='running':
+        skipBP=1
+        status='step'
+    elif cmd=='up':
+        scroll+=15
+        if scroll>size(lines)-27:scroll=size(lines)-27
+    elif cmd=='down':scroll-=15
+    if scroll<0:scroll=0
+    dirty=1
+    action=''
+
+def batch():
+    if load!='':
+        if not streq(mounted,load):
+            clear(files)
+            clear(contents)
+            mounted=load
+        image=load
+        load=''
+        action=''
+        resumeState='running'
+        boot()
+    if action!='':debuggerAction(action)
+    # Consume a bounded group of already queued messages before yielding the stage.
+    windowBudget=16
+    if status!='paused':eventsPoll()
+    if status=='sleep' and clock()>=wake:status='running'
+    if status=='input' and (inputNeed<size(inputBytes) or eof==1):status='running'
+    if status=='key' and size(keys)>0:status='running'
+    if status=='running' or status=='step':
+        single=0+(status=='step')
+        status='running'
+        # Limit wall time as well as instructions. Scratch timer can stay fixed within a tick.
+        sliceStart=timerDate()
+        budget=524288
+        turboPath=0+(single==0 and breakpoint+0==0)
+        skipBP=0+((skipBP==1) and breakpoint!=0)
+        lastFrame=presented
+        if turboPath==1:
+            while budget>0 and status=='running':
+                burst=512
+                while burst>0:
+                    dispatch()
+                    burst-=1
+                budget-=512
+                if (timerDate()-sliceStart)*86400000>=29 or lastFrame!=presented:budget=0
+        else:
+            while budget>0 and status=='running':
+                if pc==breakpoint and skipBP!=1:
+                    resumeState='running'
+                    status='paused'
+                    dirty=1
+                else:
+                    skipBP=0
+                    step()
+                    if single==1 and status=='running':
+                        resumeState='running'
+                        status='paused'
+                        dirty=1
+                budget-=1
+                if budget%512==0:
+                    if (timerDate()-sliceStart)*86400000>=29 or lastFrame!=presented:budget=0
+    if error!='' and status!='fault':
+        status='fault'
+        dirty=1
+    if dirty==1 and painting==0 and (status!='running' or clock()-drawn>0.15):
+        draw()
+        drawn=clock()
+        dirty=0
+
+def scheduler():
+    if demo!='':load=demo
+    if load=='':
+        status='idle'
+        error=''
+        dirty=0
+        win=0
+        action=''
+        erase()
+    while 1==1:
+        batch()
+        wait(0)
+def fileAPI(fn):
+    if fn=='fopen':
+        string(a)
+        path=text
+        string(b)
+        modeStr=text
+        nameOK=1
+        ii=0
+        while ii<length(path)-4:
+            if not contains('abcdefghijklmnopqrstuvwxyz0123456789_-',letter(path,ii)):nameOK=0
+            ii+=1
+        ext=join(letter(path,ii),letter(path,ii+1),letter(path,ii+2),letter(path,ii+3))
+        fileNo=find(files,path)
+        if modeStr=='wb' and fileNo<0 and nameOK==1 and ext in ['.sav','.bmp'] and size(files)<64:
+            append(files,path)
+            append(contents,'')
+            fileNo=size(files)-1
+        if fileNo>=0 and size(handles)<32 and nameOK==1 and (modeStr=='rb' or (modeStr=='wb' and ext in ['.sav','.bmp'])):
+            handle=6144
+            while find(handles,handle)>=0:handle+=8
+            append(handles,handle)
+            append(fileIds,fileNo)
+            append(modes,modeStr)
+            append(offsets,0)
+            append(staged,'')
+            append(cap,65536+983040*(ext=='.bmp'))
+            reg[0]=handle
+    elif fn=='fclose':
+        fd=find(handles,a)
+        if fd<0:reg[0]=4294967295
+        else:
+            if modes[fd]=='wb':
+                contents[fileIds[fd]]=staged[fd]
+                revision+=1
+            elif modes[fd]=='invalid':reg[0]=4294967295
+            drop(handles,fd)
+            drop(fileIds,fd)
+            drop(modes,fd)
+            drop(offsets,fd)
+            drop(staged,fd)
+            drop(cap,fd)
+    elif fn in ['fread','fwrite']:
+        fd=find(handles,h)
+        if fd>=0 and b>0 and u>0:
+            count=b*u
+            if fn=='fread' and modes[fd]=='rb':
+                remain=length(contents[fileIds[fd]])//2-offsets[fd]
+                if count>remain:count=remain
+                ii=0
+                while ii<count:
+                    jj=(offsets[fd]+ii)*2
+                    store(a+ii,1,find(hex,letter(contents[fileIds[fd]],jj))*16+find(hex,letter(contents[fileIds[fd]],jj+1)))
+                    ii+=1
+                offsets[fd]=offsets[fd]+count
+                reg[0]=count//b
+            elif fn=='fwrite' and modes[fd]=='wb':
+                if offsets[fd]+count>cap[fd]:modes[fd]='invalid'
+                else:
+                    ii=0
+                    while ii<count:
+                        read(a+ii,1)
+                        emitFile(value)
+                        ii+=1
+                    reg[0]=u
+    elif fn=='fprintf':
+        fd=find(handles,a)
+        if fd>=0 and modes[fd]=='wb':
+            digitsText=join((u+2147483648)%4294967296-2147483648,' ')
+            ii=0
+            for _ in range(length(digitsText)):
+                emitFile(find(ascii,letter(digitsText,ii)))
+                ii+=1
+            reg[0]=length(digitsText)
+    elif fn=='fscanf':
+        fd=find(handles,a)
+        if fd>=0 and modes[fd]=='rb':
+            digitsText=''
+            ready=0
+            while offsets[fd]*2<length(contents[fileIds[fd]]) and ready==0:
+                jj=offsets[fd]*2
+                ch=find(hex,letter(contents[fileIds[fd]],jj))*16+find(hex,letter(contents[fileIds[fd]],jj+1))
+                offsets[fd]=offsets[fd]+1
+                if ch==45 or (ch>=48 and ch<=57):digitsText=join(digitsText,ascii[ch])
+                elif length(digitsText)>0:ready=1
+            if length(digitsText)>0:
+                store(u,4,0+digitsText)
+                reg[0]=1
+            else:reg[0]=4294967295
+
+def emitFile(x):
+    if offsets[fd]>=cap[fd]:modes[fd]='invalid'
+    else:
+        staged[fd]=join(staged[fd],hex[x//16],hex[x%16])
+        offsets[fd]=offsets[fd]+1
+def callback(msg,keycode,param,result):
+    if procAddr<8192 or procAddr>=limit or size(frames)>=96:fail('window callback')
+    else:
+        append(frames,reg[4])
+        append(frames,nextIP)
+        append(frames,result)
+        reg[4]=reg[4]-32
+        push(0)
+        reg[1]=1
+        reg[2]=msg
+        reg[8]=keycode
+        reg[9]=param
+        nextIP=procAddr
+
+def callbackReturn():
+    if size(frames)<3:fail('callback underflow')
+    else:
+        if tail(frames)!=-1:reg[0]=tail(frames)
+        pop(frames)
+        nextIP=tail(frames)
+        pop(frames)
+        reg[4]=tail(frames)
+        pop(frames)
+
+def message(mt,mk,md):
+    store(msgPtr,8,1)
+    store(msgPtr+8,4,mt)
+    store(msgPtr+16,8,mk)
+    store(msgPtr+24,8,md)
+    reg[0]=1
+    status='running'
+
+def enqueue(msg,wp,lp):
+    # Coalesce only consecutive hover events. Preserve button transitions and captured strokes.
+    if msg==512 and wp==0 and captured==0 and size(events)>=3 and events[size(events)-3]==512 and events[size(events)-2]==0:
+        events[size(events)-1]=lp
+    elif size(events)<768:
+        append(events,msg)
+        append(events,wp)
+        append(events,lp)
+
+def rawKey(code,character,down):
+    if status=='dialog':
+        choice=0
+        if down==1:
+            if dialogMode in [3,4]:
+                if code in [89,13]:choice=6
+                elif code==78:choice=7
+                elif code==27 and dialogMode==3:choice=2
+            elif code==13:choice=1
+            elif code==27:choice=1+(dialogMode!=0)
+        if choice!=0:
+            reg[0]=choice
+            status='running'
+            dirty=1
+            if win==1 and gfx==1:paint=1
+    elif win==1:
+        if focus>0 and widget[focus-1]=='EDIT' and code in [8,45,48,49,50,51,52,53,54,55,56,57,189]:
+            if down==1:
+                editText=caption[focus-1]
+                if code==8:
+                    ej=0
+                    shorter=''
+                    while ej<length(editText)-1:
+                        shorter=join(shorter,letter(editText,ej))
+                        ej+=1
+                    caption[focus-1]=shorter
+                elif length(editText)<11:caption[focus-1]=join(editText,ascii[character])
+                capMarks[focus-1]=caption[focus-1]
+                dirty=1
+        elif down==1:
+            # Window controls above and console input below retain their native repeat behavior.
+            if find(heldKeys,code)<0:
+                append(heldKeys,code)
+                enqueue(256,code,0)
+        else:
+            heldIndex=find(heldKeys,code)
+            if heldIndex>=0:drop(heldKeys,heldIndex)
+            enqueue(257,code,0)
+    elif down==1:
+        if code in [37,38,39,40]:
+            append(keys,224)
+            if code==37:append(keys,75)
+            elif code==38:append(keys,72)
+            elif code==39:append(keys,77)
+            else:append(keys,80)
+        elif character>0:append(keys,character)
+        elif code in [8,9,13,27]:append(keys,code)
+
+def pointer(action,sx,sy):
+    if status=='dialog':
+        if action==1 and sy< -48 and sy> -130 and abs(sx)<280:
+            if dialogMode in [3,4]:
+                if sx< -100:rawKey(89,0,1)
+                elif sx>30 and dialogMode==3:rawKey(27,0,1)
+                else:rawKey(78,0,1)
+            elif sx< -100:rawKey(13,0,1)
+            else:rawKey(27,0,1)
+    elif win==1:
+        px=sx-ox
+        py=oy-sy
+        packed=px%65536+py%65536*65536
+        if action==1 and py<0 and py>= -36 and px>=ww-36 and px<=ww:enqueue(16,0,0)
+        elif captured==1 or (px>=0 and py>=0 and px<ww and py<wh-80):
+            hit=0
+            ei=0
+            while ei<size(control):
+                if px>=cx[ei] and px<cx[ei]+cw[ei] and py>=cy[ei] and py<cy[ei]+chh[ei]:hit=ei+1
+                ei+=1
+            if action==1:
+                pressed=1
+                focus=hit
+                if hit==0:enqueue(513,1,packed)
+                elif widget[hit-1]=='BUTTON':enqueue(273,control[hit-1],hit+1)
+                dirty=1
+            elif action==2:
+                pressed=0
+                if hit==0 or captured==1:enqueue(514,0,packed)
+            elif hit==0:enqueue(512,pressed,packed)
+
+def eventsPoll():
+    while size(rawEvents)>=3:
+        if rawEvents[0]==5:
+            if win==1:
+                while size(heldKeys)>0:
+                    enqueue(257,tail(heldKeys),0)
+                    pop(heldKeys)
+                enqueue(8,0,0)
+        elif rawEvents[0]>=3:rawKey(rawEvents[1],rawEvents[2],rawEvents[0]-3)
+        else:pointer(rawEvents[0],rawEvents[1],rawEvents[2])
+        for _ in range(3):drop(rawEvents,0)
+    if status=='window':pollWindow()
+
+def pollWindow():
+    if status=='window':
+        # A busy input queue must not starve a due timer or pending redraw.
+        if size(events)<3 or inputTurn>=4:
+            if paint==1:
+                paint=0
+                message(15,0,0)
+            else:
+                ti=0
+                while ti<size(timers) and status=='window':
+                    if clock()>=deadlines[ti]:
+                        deadlines[ti]=clock()+periods[ti]
+                        message(275,timers[ti],0)
+                    ti+=1
+            inputTurn=0
+        if status=='window' and size(events)>=3:
+            message(events[0],events[1],events[2])
+            for _ in range(3):drop(events,0)
+            inputTurn+=1
+
+def windowAPI(fn):
+    reg[0]=1
+    if fn=='GetModuleHandleA':reg[0]=4096
+    elif fn=='RegisterClassA':
+        read(a+8,8)
+        procAddr=value
+    elif fn=='CreateWindowExA':
+        string(u)
+        if h//1073741824%2==1:
+            append(caption,text)
+            append(capMarks,marked)
+            string(b)
+            append(widget,text)
+            read(reg[4]+72,4)
+            append(control,value)
+            read(reg[4]+32,4)
+            append(cx,value)
+            read(reg[4]+40,4)
+            append(cy,value)
+            read(reg[4]+48,4)
+            append(cw,value)
+            read(reg[4]+56,4)
+            append(chh,value)
+            reg[0]=size(control)+1
+        else:
+            title=text
+            titleMarks=marked
+            headerDirty=1
+            win=1
+            chromeValid=0
+            read(reg[4]+48,4)
+            ww=value
+            read(reg[4]+56,4)
+            wh=value
+            ox=0-ww/2
+            oy=wh/2-86
+            callback(1,0,0,1)
+    elif fn=='GetMessageA':
+        msgPtr=a
+        if quit==1:
+            message(18,exitCode,0)
+            reg[0]=0
+        elif paint==1:
+            paint=0
+            message(15,0,0)
+        else:
+            status='window'
+            if windowBudget>0 and single==0 and presented==lastFrame:
+                windowBudget-=1
+                pollWindow()
+    elif fn=='DispatchMessageA':
+        read(a+8,4)
+        mt=value
+        read(a+16,8)
+        mk=value
+        read(a+24,8)
+        callback(mt,mk,value,-1)
+    elif fn=='DestroyWindow' or (fn=='DefWindowProcA' and b==16):
+        win=0
+        clear(timers)
+        callback(2,0,0,1)
+    elif fn=='DefWindowProcA':reg[0]=0
+    elif fn=='PostQuitMessage':
+        quit=1
+        exitCode=a
+    elif fn=='ShowWindow':
+        win=0+(b!=0)
+        dirty=1
+    elif fn=='InvalidateRect':paint=1
+    elif fn=='UpdateWindow':
+        if paint==1:
+            paint=0
+            callback(15,0,0,1)
+    elif fn=='SetTimer':
+        ti=find(timers,b)
+        if ti<0:
+            ti=size(timers)
+            append(timers,b)
+            append(periods,0)
+            append(deadlines,0)
+        periods[ti]=u/1000
+        if u<10:periods[ti]=0.01
+        deadlines[ti]=clock()+periods[ti]
+        reg[0]=b
+    elif fn=='KillTimer':
+        ti=find(timers,b)
+        if ti>=0:
+            drop(timers,ti)
+            drop(periods,ti)
+            drop(deadlines,ti)
+        else:reg[0]=0
+    elif fn=='SetWindowTextA':
+        string(b)
+        if a==1:
+            title=text
+            titleMarks=marked
+            headerDirty=1
+        else:
+            caption[a-2]=text
+            capMarks[a-2]=marked
+        dirty=1
+    elif fn in ['SetDlgItemInt','SetDlgItemTextA','GetDlgItemInt']:
+        ci=find(control,b)
+        if ci<0:reg[0]=0
+        elif fn=='GetDlgItemInt':
+            parseField(caption[ci],h)
+            if u!=0:store(u,4,fieldOK)
+        elif fn=='SetDlgItemTextA':
+            string(u)
+            caption[ci]=text
+            capMarks[ci]=marked
+        else:
+            caption[ci]=u
+            if h!=0:caption[ci]=(u+2147483648)%4294967296-2147483648
+            capMarks[ci]=caption[ci]
+        dirty=1
+    elif fn=='MessageBoxA':
+        string(b)
+        bodyText=marked
+        string(u)
+        dialogTitle=text
+        dialogMarks=marked
+        dialogMode=h%16
+        status='dialog'
+        dirty=1
+    elif fn=='SetCapture':captured=1
+    elif fn=='ReleaseCapture':captured=0
+    elif fn=='TranslateMessage':reg[0]=1
+    else:gdi(fn)
+
+
+def parseField(field,signed):
+    ej=0
+    while ej<length(field) and letter(field,ej)==' ':ej+=1
+    fieldSign=1
+    if signed!=0 and letter(field,ej)=='-':
+        ej+=1
+        fieldSign=-1
+    fieldStart=ej
+    acc=0
+    while ej<length(field) and contains('0123456789',letter(field,ej)):
+        acc=acc*10+letter(field,ej)
+        ej+=1
+    acc=acc*fieldSign
+    fieldOK=0+(ej>fieldStart and ((signed!=0 and acc>= -2147483648 and acc<2147483648) or (signed==0 and acc<4294967296)))
+    reg[0]=0
+    if fieldOK==1:reg[0]=acc%4294967296
+
+
+def formatDouble(x):
+    exp10=0
+    mantissa=abs(x)
+    if mantissa==0:printText('0')
+    else:
+        while mantissa>=10 and exp10<309:
+            mantissa=mantissa/10
+            exp10+=1
+        while mantissa<1 and exp10> -325:
+            mantissa=mantissa*10
+            exp10-=1
+        rounded=round(mantissa*100000)
+        if rounded==1000000:
+            rounded=100000
+            exp10+=1
+        prefixText=''
+        if x<0:prefixText='-'
+        if exp10>= -4 and exp10<6:
+            unit=1
+            for _ in range(5-exp10):unit=unit*10
+            printText(join(prefixText,rounded/unit))
+        else:
+            suffixText='E+'
+            if exp10<0:suffixText='E-'
+            if abs(exp10)<100:suffixText=join(suffixText,'0')
+            if abs(exp10)<10:suffixText=join(suffixText,'0')
+            displayText(join(prefixText,rounded/100000,'e',letter(suffixText,1),letter(suffixText,2),letter(suffixText,3),abs(exp10)),join(prefixText,rounded/100000,marks[101],letter(suffixText,1),letter(suffixText,2),letter(suffixText,3),abs(exp10)))

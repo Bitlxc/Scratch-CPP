@@ -1,0 +1,390 @@
+def initScreen():
+    clear(kind)
+    clear(ink)
+    clear(thick)
+    for _ in range(109):
+        append(kind,'')
+        append(ink,0)
+        append(thick,1)
+    kind[100]='brush'
+    ink[100]=16777215
+    kind[105]='brush'
+    ink[105]=-1
+    kind[107]='pen'
+    kind[108]='bitmap'
+    focus=0
+    blits=0
+    clear(front)
+    painting=0
+    backPen=107
+    backBrush=100
+    presented=0
+    chromeValid=0
+    back=0
+    clear(commands)
+    clear(mask)
+    bitmap=108
+    erase()
+    penUp()
+    color(1581629)
+    width(2)
+
+def glyph(gi,gx,gy):
+    if gi>0 and gi<size(fontStart):
+        gm=fontStart[gi]
+        for _ in range(fontCount[gi]):
+            go(gx+fontX[gm],gy-fontY[gm])
+            penDown()
+            go(gx+fontEnd[gm],gy-fontY[gm])
+            penUp()
+            gm+=1
+
+def label(s,x,y):
+    lx=x
+    ly=y
+    li=0
+    while li<length(s) and ly> -345:
+        lc=letter(s,li)
+        if lc==ascii[10] or lx>600:
+            ly-=21
+            lx=x
+        if lc!=ascii[10] and lc!=ascii[13]:
+            glyphNo=find(glyphKeys,join('@',lc))
+            if glyphNo<0:glyphNo=63
+            glyph(glyphNo,lx,ly)
+            lx+=10+9*(glyphNo>=128)
+        li+=1
+
+def box(x,y,w,hgt,fill):
+    color(fill)
+    width(2)
+    by=0
+    if w>0 and hgt>0 and hgt<=1440:
+        for _ in range(ceiling(hgt/2)):
+            go(x,y-by)
+            penDown()
+            go(x+w,y-by)
+            penUp()
+            by+=2
+
+def draw():
+    if win==0 and status!='dialog':
+        chromeValid=0
+        if terminalValid==0:
+            erase()
+            box(-640,360,1280,720,15726333)
+            box(-610,292,1220,620,16777215)
+        else:box(-610,330,1220,36,15726333)
+        color(1581629)
+        width(1)
+        label(join('SCRATCH VM   /   ',status,'     PC ',pc,'   STEPS ',steps),-603,320)
+        color(1525601)
+        width(1)
+        top=size(lines)-27-scroll
+        if top<0:top=0
+        rowNo=0
+        for _ in range(27):
+            rowText=''
+            if rowNo+top<size(lines):rowText=lines[rowNo+top]
+            if terminalValid==0 or not streq(rowCache[rowNo],rowText):
+                if terminalValid==1:box(-608,277-rowNo*21,1216,21,16777215)
+                if length(rowText)>0:
+                    color(1525601)
+                    width(1)
+                    label(rowText,-593,275-rowNo*21)
+                rowCache[rowNo]=rowText
+            rowNo+=1
+        terminalValid=1
+        if error!='':
+            color(13246257)
+            label(join(error,'  ',api),-603,-300)
+    elif status=='dialog':
+        terminalValid=0
+        chromeValid=0
+        if win==0:box(-640,360,1280,720,15726333)
+        box(-300,140,600,280,16777215)
+        box(-300,140,600,35,13429983)
+        color(1581629)
+        label(dialogMarks,-284,130)
+        label(bodyText,-284,72)
+        if dialogMode==3:label('Y  Yes      N  No      Esc  Cancel',-210,-80)
+        elif dialogMode==4:label('Y  Yes      N  No',-210,-80)
+        elif dialogMode==0:label('Enter  OK',-210,-80)
+        else:label('Enter  OK     Esc  Cancel',-210,-80)
+    elif gfx==0 and paint==0:chrome()
+
+def chrome():
+    terminalValid=0
+    if chromeValid==0:
+        erase()
+        box(-640,360,1280,720,15726333)
+        chromeValid=1
+        headerDirty=1
+    if headerDirty==1:
+        box(ox,oy+36,ww,36,13889786)
+        color(1581629)
+        width(1)
+        label(titleMarks,ox+12,oy+27)
+        label('X',ox+ww-26,oy+27)
+        headerDirty=0
+    box(ox,oy,ww,wh-80,16777215)
+    ci=0
+    for _ in range(size(control)):
+        box(ox+cx[ci],oy-cy[ci],cw[ci],chh[ci],14742777)
+        color(1581629)
+        label(capMarks[ci],ox+cx[ci]+6,oy-cy[ci]-5)
+        ci+=1
+
+def rgb(v):
+    rgbValue=v%256*65536+v//256%256*256+v//65536%256
+
+def line(x,y,x2,y2):
+    go(ox+x,oy-y)
+    penDown()
+    go(ox+x2,oy-y2)
+    penUp()
+
+def primitive(typ,x1,y1,x2,y2,pigment,weight):
+    if typ==1:
+        color(pigment)
+        width(weight)
+        line(x1,y1,x2,y2)
+    elif typ==2:box(ox+x1,oy-y1,x2,y2,pigment)
+    else:
+        color(pigment)
+        width(1)
+        label(x2,ox+x1,oy-y1)
+
+def record(typ,x1,y1,x2,y2,pigment,weight):
+    if a==99:
+        if painting!=1:fail('no paint context')
+        elif size(front)>1400000:fail('paint command limit')
+        else:
+            append(front,typ)
+            append(front,x1)
+            append(front,y1)
+            append(front,x2)
+            append(front,y2)
+            append(front,pigment)
+            append(front,weight)
+    elif a==98 and back==1 and bitmap>=109:
+        if size(commands)>1600000:fail('bitmap command limit')
+        else:
+            append(commands,bitmap)
+            append(commands,typ)
+            append(commands,x1)
+            append(commands,y1)
+            append(commands,x2)
+            append(commands,y2)
+            append(commands,pigment)
+            append(commands,weight)
+    else:fail('drawing context')
+
+def blit():
+    read(reg[4]+32,4)
+    valid=0+(a==99 and b==0 and u==0 and back==1 and bitmap>=109 and h==ink[bitmap] and value==thick[bitmap])
+    read(reg[4]+40,4)
+    if value!=98:valid=0
+    read(reg[4]+48,4)
+    if value!=0:valid=0
+    read(reg[4]+56,4)
+    if value!=0:valid=0
+    read(reg[4]+64,4)
+    if valid==0 or value!=13369376 or size(mask)>0:fail('BitBlt requires full SRCCOPY')
+    else:
+        clear(front)
+        copied=1
+        chrome()
+        bi=0
+        while bi<size(commands):
+            if commands[bi]==bitmap:primitive(commands[bi+1],commands[bi+2],commands[bi+3],commands[bi+4],commands[bi+5],commands[bi+6],commands[bi+7])
+            bi+=8
+        blits+=1
+
+def swapDC():
+    tempPen=pen
+    tempBrush=brush
+    tempX=mx
+    tempY=my
+    pen=backPen
+    brush=backBrush
+    mx=backX
+    my=backY
+    backPen=tempPen
+    backBrush=tempBrush
+    backX=tempX
+    backY=tempY
+
+def gdi(fn):
+    if a==98 and fn!='DeleteDC':swapDC()
+    reg[0]=1
+    if fn=='BeginPaint':
+        store(b,8,99)
+        reg[0]=99
+        paint=0
+        gfx=1
+        pen=107
+        brush=100
+        mx=0
+        my=0
+        painting=1
+        copied=0
+        clear(front)
+    elif fn=='EndPaint':
+        if painting==1:
+            if copied==0:chrome()
+            bi=0
+            while bi<size(front):
+                primitive(front[bi],front[bi+1],front[bi+2],front[bi+3],front[bi+4],front[bi+5],front[bi+6])
+                bi+=7
+            clear(front)
+            presented+=1
+        painting=0
+        dirty=0
+    elif fn=='GetStockObject':reg[0]=100+a
+    elif fn=='CreateCompatibleDC':
+        if back==1 or a!=99:reg[0]=0
+        else:
+            back=1
+            backPen=107
+            backBrush=100
+            backX=0
+            backY=0
+            bitmap=108
+            reg[0]=98
+    elif fn in ['DeleteDC','DeleteObject']:
+        if fn=='DeleteDC':back=0
+        elif a>=109 and a!=bitmap and a!=pen and a!=brush and a!=backPen and a!=backBrush:
+            if kind[a]=='bitmap':
+                bi=0
+                while bi<size(commands):
+                    if commands[bi]==a:commands[bi]=0
+                    bi+=8
+                while size(commands)>0 and commands[size(commands)-8]==0:
+                    for _ in range(8):pop(commands)
+            kind[a]=''
+        else:reg[0]=0
+    elif fn in ['CreateCompatibleBitmap','CreatePen','CreateSolidBrush']:
+        id=109
+        while id<size(kind) and kind[id]!='':id+=1
+        if id==size(kind):
+            append(kind,'')
+            append(ink,0)
+            append(thick,1)
+        if fn=='CreatePen':
+            kind[id]='pen'
+            rgb(u)
+            thick[id]=b
+        elif fn=='CreateSolidBrush':
+            kind[id]='brush'
+            rgb(a)
+        else:
+            kind[id]='bitmap'
+            rgbValue=b
+            thick[id]=u
+        ink[id]=rgbValue
+        reg[0]=id
+    elif fn=='SelectObject':
+        if kind[b]=='pen':
+            reg[0]=pen
+            pen=b
+        elif kind[b]=='brush':
+            reg[0]=brush
+            brush=b
+        else:
+            reg[0]=bitmap
+            bitmap=b
+    elif fn=='BitBlt':blit()
+    elif fn=='SetPixel':
+        rgb(h)
+        record(1,b,u,b,u,rgbValue,1)
+        reg[0]=h
+    elif fn=='MoveToEx':
+        mx=b
+        my=u
+    elif fn=='LineTo':
+        record(1,mx,my,b,u,ink[pen],thick[pen])
+        mx=b
+        my=u
+    elif fn=='TextOutA':
+        string(h)
+        read(reg[4]+32,4)
+        subset=''
+        sj=0
+        while sj<value and sj<length(marked):
+            subset=join(subset,letter(marked,sj))
+            sj+=1
+        record(3,b,u,subset,0,1525601,1)
+    elif fn in ['Rectangle','Ellipse']:
+        read(reg[4]+32,4)
+        bottom=value
+        if fn=='Rectangle':
+            if ink[brush]>=0:record(2,b,u,h-b,bottom-u,ink[brush],1)
+            record(1,b,u,h,u,ink[pen],thick[pen])
+            record(1,h,u,h,bottom,ink[pen],thick[pen])
+            record(1,h,bottom,b,bottom,ink[pen],thick[pen])
+            record(1,b,bottom,b,u,ink[pen],thick[pen])
+        elif bottom>u and bottom-u<1440:
+            yy=u
+            while yy<bottom:
+                frac=(yy-u)*2/(bottom-u)-1
+                span=sqrt(1-frac*frac)*(h-b)/2
+                x0=(b+h)/2
+                if ink[brush]>=0:
+                    record(1,x0-span,yy,x0+span,yy,ink[brush],2)
+                record(1,x0-span,yy,x0-span,yy,ink[pen],thick[pen])
+                record(1,x0+span,yy,x0+span,yy,ink[pen],thick[pen])
+                yy+=1
+    elif fn=='StretchDIBits':dib()
+    else:fail(join('API ',fn))
+    if a==98:swapDC()
+
+def dib():
+    read(reg[4]+80,4)
+    info=value
+    read(reg[4]+72,4)
+    pixels=value
+    read(info+4,4)
+    sw=value
+    read(info+8,4)
+    sh=(value+2147483648)%4294967296-2147483648
+    read(reg[4]+32,4)
+    dh=value
+    read(reg[4]+96,4)
+    rop=value
+    read(info,4)
+    if value!=40:fail('DIB header')
+    read(info+12,4)
+    if value!=2097153:fail('expected 32-bit DIB')
+    read(info+16,4)
+    if value!=0 or not (rop in [8913094,15597702,13369376]):fail('unsupported DIB')
+    if rop==15597702:
+        if size(mask)!=sw*abs(sh) or maskX!=b or maskY!=u or maskW!=h or maskH!=dh or maskDC!=a or maskSrc!=sw:fail('mask mismatch')
+    elif size(mask)!=0:fail('missing SRCPAINT')
+    elif rop==8913094:
+        maskX=b
+        maskY=u
+        maskDC=a
+        maskW=h
+        maskH=dh
+        maskSrc=sw
+    if sw*abs(sh)>65536 or sw<1 or sh==0 or h>1280 or dh>720:fail('bitmap bounds')
+    else:
+        yy=0
+        while yy<abs(sh):
+            row=yy
+            if sh>0:row=sh-1-yy
+            xx=0
+            while xx<sw:
+                read(pixels+4*(row*sw+xx),4)
+                pixel=value%16777216
+                if rop==8913094:
+                    if pixel!=0 and pixel!=16777215:fail('nonbinary mask')
+                    append(mask,pixel)
+                elif rop==15597702 and mask[yy*sw+xx]!=0:
+                    if pixel!=0:fail('masked ink')
+                else:record(2,b+xx*h/sw,u+yy*dh/abs(sh),h/sw,dh/abs(sh),pixel,1)
+                xx+=1
+            yy+=1
+        if rop==15597702:clear(mask)
+        reg[0]=abs(sh)

@@ -1,0 +1,7 @@
+out/
+runtime/
+__pycache__/
+*.pyc
+files/*
+!files/main.cpp
+*.log
