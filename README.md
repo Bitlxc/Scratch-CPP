@@ -2,7 +2,7 @@
 
 用 Scratch 积木编译 C++、生成 Windows x64 EXE，再用另一组积木运行和调试它。
 
-[**下载 Windows x64 免安装版**](https://github.com/Bitlxc/Scratch-CPP/releases/download/v0.83.0/Scratch-CPP-v0.83.0-win-x64.zip) · [版本与校验值](https://github.com/Bitlxc/Scratch-CPP/releases/latest) · [示例源码](examples/)
+[**下载 Windows x64 免安装版**](https://github.com/Bitlxc/Scratch-CPP/releases/download/v0.83.1/Scratch-CPP-v0.83.1-win-x64.zip) · [版本与校验值](https://github.com/Bitlxc/Scratch-CPP/releases/latest) · [示例源码](examples/)
 
 ![实机截图：TurboWarp 绿旗编译并运行默认示例](docs/editor.png)
 
@@ -35,4 +35,6 @@
 
 Windows 下安装 Python 3.14、Pillow 和 Playwright，使用系统 Edge。运行 python -X utf8 build_scratch_vm.py 可重建项目（需要 Consolas 和微软雅黑字体），Start.cmd 可使用系统 Python 启动。测试脚本需要系统 Python；在源码目录运行 TestWc83.cmd 做双端对照，或 TestBootstrap78.cmd 在纯积木 VM 中连续编译 bootstrap.cpp，核对第二代与第三代 EXE，并运行第三代生成的测试程序。结果保存在 out/。当前仅支持部分 C++，VM 也只面向本编译器所需的指令和运行库组合。
 
-[第三方组件与许可](THIRD_PARTY.md)
+## 开源许可
+
+Scratch C++ 的原创代码按 [GNU 通用公共许可证第 3 版](LICENSE)（`GPL-3.0-only`，仅限第 3 版）发布。随附的 TurboWarp、LLVM 测试样例和 Python 运行时保留各自的版权与许可，详见 [第三方组件与许可](THIRD_PARTY.md)。
