@@ -16,7 +16,7 @@ def install_temporaries(env):
  # Skip paths initialize only the flags of their own RHS, including nested RHSs.
  proc('设置构造标志',[C('立即数',a),C('小端32',minus(0,flag)),ins('temporary constructed',disp('8985'))],'标志','值')
  proc('标记未构造',[setv('未构造序',plus(a,1)),repeat(minus(size('构造标志'),a),C('设置构造标志',item('构造标志',V('未构造序')),0),inc('未构造序'))],'值')
- proc('收齐表达式',[loop(eq(size('待析构类'),0),fresh,C('析构表达式对象',item('待析构类'),item('待析构地址'),item('构造标志'),label),pop('待析构类'),pop('待析构地址'),pop('构造标志'))])
+ proc('收齐表达式',[If(eq(V('临时串待清理'),1),[fresh,C('清理临时串',label)]),loop(eq(size('待析构类'),0),fresh,C('析构表达式对象',item('待析构类'),item('待析构地址'),item('构造标志'),label),pop('待析构类'),pop('待析构地址'),pop('构造标志'))])
  skip=cat('skipTemp',q)
  proc('析构表达式对象',[If(gt(flag,0),[C('小端32',minus(0,flag)),ins('check temporary',disp('8b85')),ins('test temporary','85c0'),C('分支','jz ','0f84',skip)]),
   C('临时类地址',off),*E('push rax'),C('分支','call ','e8',cat('fn:',cl,'::~',cl,'/1')),ins('discard temporary receiver','4883c408'),

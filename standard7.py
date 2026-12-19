@@ -16,5 +16,11 @@ def install_standard(env):
  proc('插入流',[loop(Not(isT('<<')),adv,C('加减'),access('reference',a),*E('pop rdx'),If(eq(kind,'string'),[ins('delimiter','0fb612')]),ins('append byte','31c9803c08007404ffc1ebf681f9ff0000007308881408c644080100'))],'值')
  proc('返回文本',[C('相对寻址','stream output buffer','488d15',0x1400),ins('copy through nul','31c9448a04084488040affc14584c075f14889d0')])
  proc('串流分割',[*eat('std','::','getline','('),C('查变量',t),adv,take(','),C('提取字段',slot),*eat(')',';')])
- proc('提取字段',[C('查变量',t),access('reference',slot),ins('destination','4889c2'),adv,If(isT(','),[adv,C('字符常量'),*E('pop rcx')],[ins('newline','b90a000000')]),access('reference',a),fresh,C('流复制',label),access('wide',a)],'值')
- proc('流复制',[ins('index','4531c0'),mark('A'),ins('read','448a084584c9'),jump('E','jz '),ins('delimiter','48ffc04138c9'),jump('E','jz '),ins('copy byte','46880c0241ffc04181f8ff000000'),jump('A','jnz '),mark('E'),ins('nul','42c6040200')],'编号')
+ proc('提取字段',[C('查变量',t),C('检查写入',slot),If(Not(eq(item('类型',slot),'heap:string')),[fail('E862 getline 需要可写 string')]),
+  If(ok,[C('分隔到文本',a,slot)])],'值')
+ dest=arg('对象')
+ proc('分隔到文本',[access('reference',a),*E('mov rcx, rax','save and align stack','call strlen','restore stack','mov rcx, rax'),
+  fresh,C('保留容量',dest,'heap:string',label),adv,If(isT(','),[adv,C('字符常量'),*E('pop rcx')],[ins('newline','b90a000000')]),
+  access('reference',dest),ins('destination','4889c2'),access('reference',a),fresh,C('流复制',label),access('wide',a),
+  access('address',dest),ins('set field length','44894008')],'值','对象')
+ proc('流复制',[ins('index','4531c0'),mark('A'),ins('read','448a084584c9'),jump('E','jz '),ins('delimiter','48ffc04138c9'),jump('E','jz '),ins('copy byte','46880c0241ffc0'),jump('A'),mark('E'),ins('nul','42c6040200')],'编号')

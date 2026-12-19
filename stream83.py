@@ -2,7 +2,7 @@
 def install_stream83(env):
  globals().update({k:v for k,v in env.items() if not k.startswith('_')})
  # This runtime has no process argument vector. Only accept an unused pair.
- proc('入口形参',[take('int'),setv('入口参数一',t),adv,take(','),take('char'),take('*'),setv('入口参数二',t),adv,*eat('[',']'),setv('大入口帧',1)])
+
  proc('输入缓冲声明',[*eat('streambuf','*'),C('绑定','streambuf83',0),*eat('=','cin','.','rdbuf','(',')',';')])
  # pubsetbuf is a hint. Keep CRT buffering; only accept a real byte buffer.
  proc('输入缓冲设置',[*eat('cin','.','rdbuf','(',')','->','pubsetbuf','('),C('表达式'),

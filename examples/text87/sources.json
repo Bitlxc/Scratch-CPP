@@ -1,0 +1,23 @@
+{
+  "rightmost": {
+    "path": "crummy/rightmost.cpp",
+    "source": "https://github.com/crummy/codeeval/blob/73c2882c2eafc1dc9ec8c24cc4404a3165047e96/rightmost.cpp",
+    "commit": "73c2882c2eafc1dc9ec8c24cc4404a3165047e96",
+    "sha256": "ae8e1374a502a17da47fe248d12b72bfa752d39195bb24bdf7a563032a5d12eb",
+    "license": "crummy/LICENSE"
+  },
+  "lowercase": {
+    "path": "Gaunah/lowercase.cpp",
+    "source": "https://github.com/Gaunah/code_eval/blob/8e382764f2f848d01678b420e8d425053e6284e2/easy/lowercase/lowercase.cpp",
+    "commit": "8e382764f2f848d01678b420e8d425053e6284e2",
+    "sha256": "b70290a9ca9fb2ec51333b0928d9a98c8f1d4c0eb155cd8060c6c6847ca997dd",
+    "license": "Gaunah/LICENSE"
+  },
+  "soiff": {
+    "path": "Gaunah/soiff.cpp",
+    "source": "https://github.com/Gaunah/code_eval/blob/8e382764f2f848d01678b420e8d425053e6284e2/easy/sum_of_integers_from_file/soiff.cpp",
+    "commit": "8e382764f2f848d01678b420e8d425053e6284e2",
+    "sha256": "d77f154048012fffc635f991347bb6d01c9b1e80882e523ee1bdc0af6a60e49e",
+    "license": "Gaunah/LICENSE"
+  }
+}

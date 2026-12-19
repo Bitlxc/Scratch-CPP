@@ -1,8 +1,31 @@
 """Scratch procedures for records, bounded string storage, containers and integer indirection."""
 def install(env):
  globals().update({k:v for k,v in env.items() if not k.startswith('_')})
- # Literal scanner normalizes the raw content for the common string encoder.
- proc('原始字面量',[inc('字符位置',2),If(Not(eq(ch,'(')),[fail('仅支持空分隔符原始字符串')]),step,setv('单词',quote),loop(Or(gt(pos,length(src)),And(eq(ch,')'),eq(nx,quote))),If(Or(eq(ch,'\\'),eq(ch,quote)),[append('单词','\\')]),append('单词',ch),step),If(gt(pos,length(src)),[fail('原始字符串未闭合')]),append('单词',quote),inc('字符位置',2)])
+ # Raw string literals may use a bounded C++ delimiter; encode source backslashes
+ # doubled so the common literal decoder preserves them byte-for-byte.
+ rawDelim=V('原始定界符');rawEnd=V('原始结束符');rawMatch=V('原始匹配');rawIdx=V('原始匹配位')
+ proc('原始结束匹配',[
+  setv('原始匹配',0),
+  If(exact(ch,')'),[
+   setv('原始匹配',1),setv('原始匹配位',2),
+   loop(Or(eq(rawMatch,0),gt(rawIdx,length(rawEnd))),
+    If(Not(exact(char(src,plus(pos,minus(rawIdx,1))),char(rawEnd,rawIdx))),[setv('原始匹配',0)]),
+    inc('原始匹配位'))])
+ ])
+ proc('原始字面量',[
+  inc('字符位置',2),setv('原始定界符',''),
+  loop(Or(gt(pos,length(src)),exact(ch,'(')),
+   If(eq(length(rawDelim),16),[fail('E951 原始字符串定界符超过16个字符')]),
+   If(Not(one(ch,letter+digit+"_{}[]#<>%:;.?*+-/^&|~!=,\"'")),[fail('E952 原始字符串定界符含非法字符')]),
+   append('原始定界符',ch),step),
+  If(gt(pos,length(src)),[fail('E953 原始字符串缺少左括号')]),
+  step,setv('原始结束符',cat(')',rawDelim,quote)),setv('单词',quote),C('原始结束匹配'),
+  loop(Or(gt(pos,length(src)),eq(rawMatch,1)),
+   If(Or(exact(ch,'\\'),exact(ch,quote)),[append('单词','\\')]),
+   append('单词',ch),step,C('原始结束匹配')),
+  If(gt(pos,length(src)),[fail('E954 原始字符串未闭合')]),
+  inc('字符位置',length(rawEnd)),append('单词',quote)
+ ])
  def rt(name):return E('save and align stack','call '+name,'restore stack')
  def result(k):return setv('结果类型',k)
  def imm(op,h,val):return [C('小端32',val),ins(op,disp(h))]
@@ -16,15 +39,16 @@ def install(env):
  proc('记录定义',[adv,C('字段定义',t)])
  proc('字段定义',[
   add('记录名',rec),add('可复制',1),add('字段起点',plus(size('字段表'),1)),adv,take('{'),setv('字段号',0),
-  setv('方法开始',plus(size('成员名'),1)),
+  setv('方法开始',plus(size('成员名'),1)),setv('本类静态起点',plus(size('静态方法键'),1)),
   loop(isT('}'),*choose(
+   isT('struct'),[C('嵌套类型声明',rec)],isT('enum'),[C('类内枚举',rec)],isT('static'),[adv,C('静态声明分派',rec)],
    isT('~'),[adv,take(rec),add('成员名',cat(rec,'::~',rec)),add('方法类型','void'),add('方法位置',idx),*eat('(',')'),C('跳过配对','{','}')],
    And(Or(eq(t,rec),isT('bool')),eq(nextT,'operator')),[C('登记二元成员',rec,t)],
    And(eq(t,rec),eq(nextT,'&')),[C('登记记录运算符',rec)],
    And(eq(t,rec),eq(nextT,'(')),[C('登记构造',rec)],
    And(Or(gt(index('记录名',t),0),anyof(t,['void','int','bool','char','double'])),eq(at(2),'(')),[C('记录方法',rec)],
-   [C('类型记号'),C('记录字段',rec,name),loop(isT(';'),take(','),C('记录字段',rec,name)),take(';')])),
-  add('字段数',V('字段号')),*eat('}',';'),C('生成方法组',rec,idx)
+   [If(isT('std'),eat('std','::')),C('类型记号'),C('记录字段',rec,name),loop(isT(';'),take(','),C('记录字段',rec,name)),take(';')])),
+  add('字段数',V('字段号')),take('}'),If(eq(V('记录别名结束'),rec),[take(rec)]),take(';'),C('生成静态函数组',rec,idx),C('生成方法组',rec,idx)
  ],'记录')
  def vec(x):return gt(index('向量名称',x),0)
  def Cplain(x):return eq(item('可复制',index('记录名',x)),1)
@@ -37,7 +61,7 @@ def install(env):
  proc('对象初值',[If(isT('='),[adv]),*choose(eq(typ,'set'),[C('分配区',128),access('wide',obj),ins('zero ASCII set','4889c2b98000000031c088440affe2fa')],And(eq(typ,'string'),isT('(')),[adv,C('表达式'),take(','),C('表达式'),take(')'),C('分配区',256),access('wide',obj),ins('fill bounded string','5a594881f9ff0000007605b9ff000000c60408004885c97406885408ffe2fa')],eq(typ,'ref'),[C('引用实值',0),*E('pop rax'),access('wide',obj)],eq(typ,'dptr'),[C('指针右值',typ),If(Not(eq(kind,'dptr')),[fail('需要 double 指针')]),*E('pop rax'),access('wide',obj)],anyof(typ,['ptr','pptr']),[C('表达式'),C('校验指针',obj),If(Not(eq(kind,typ)),[fail('指针初始化类型不符')]),*E('pop rax'),access('wide',obj)],[C('聚合值',typ),*E('pop rax'),access('wide',obj)])],'类型名','对象')
  # Build a table of qwords after all child expressions have left one value each on the stack.
  proc('聚合值',[If(isT('{'),[adv,add('初值数',0),loop(isT('}'),C('初值成员',typ,item('初值数')),setv('暂数',plus(item('初值数'),1)),pop('初值数'),add('初值数',V('暂数')),If(Not(isT('}')),[take(',')])),take('}'),C('完成对象',item('初值数'),typ),pop('初值数')],[C('表达式')])],'类型名')
- proc('初值成员',[If(vec(typ),[C('聚合值',item('元素类型',index('向量名称',typ)))],[If(Not(record(typ)),[fail('需要结构体或向量')]),C('初始化字段',item('字段类型',plus(a,item('字段起点',index('记录名',typ)))))])],'类型名','值')
+ proc('初值成员',[If(vec(typ),[C('聚合值',item('元素类型',index('向量名称',typ)))],[If(Not(record(typ)),[fail('需要结构体或向量')]),If(isT('.'),[adv,take(item('成员变量',index('成员键',cat(typ,'::',t)))),If(Not(eq(index('字段表',cat(typ,'.',item('Token',minus(idx,1)))),plus(a,item('字段起点',index('记录名',typ))))),[fail('E917 指定成员与声明顺序不一致')]),take('=')]),C('初始化字段',item('字段类型',plus(a,item('字段起点',index('记录名',typ)))))])],'类型名','值')
  proc('初始化字段',[C('聚合值',typ),If(eq(typ,'double'),[C('标量转换','double')])],'类型名')
  proc('完成对象',[If(And(record(typ),Not(eq(a,item('字段数',index('记录名',typ))))),[fail('结构体初值数量错误')]),C('分配区',mul(8,plus(a,1))),*imm('store count','48c700',a),setv('写偏移',mul(8,a)),repeat(a,*imm('copy aggregate slot','f20f1004244883c408f20f1180',V('写偏移')),inc('写偏移',-8)),*E('push rax')],'值','类型名')
  proc('对象值',[access('reference',a),*E('push rax'),result(item('类型',a)),If(eq(kind,'ref'),[ins('read int reference','588b0050'),result('int')]),loop(Not(anyof(t,['.','['])),If(isT('['),[C('对象索引',kind)],[adv,C('成员读取',kind)]))],'值')

@@ -1,0 +1,31 @@
+{
+  "repo": "apothemm/csv-scout",
+  "commit": "7bdd63c66cc19dd1b20ebb83c8ef5e4d688ad2ba",
+  "license": "MIT",
+  "files": {
+    "LICENSE": {
+      "sha256": "74515902cabe37aa915a55c3c76c9307e1a18176c91053e8b3545f0d6993c5c8",
+      "url": "https://github.com/apothemm/csv-scout/blob/7bdd63c66cc19dd1b20ebb83c8ef5e4d688ad2ba/LICENSE"
+    },
+    "README.md": {
+      "sha256": "fe65d6a0b6e61a3120620ef201b4d4b480761e7ba7eab7e774ceda739078ccef",
+      "url": "https://github.com/apothemm/csv-scout/blob/7bdd63c66cc19dd1b20ebb83c8ef5e4d688ad2ba/README.md"
+    },
+    "CMakeLists.txt": {
+      "sha256": "e0b44ea9cd51a95391fc5daa3ccafa1c3f1b1a2c1698fa7d7aba9f7bf51c9b69",
+      "url": "https://github.com/apothemm/csv-scout/blob/7bdd63c66cc19dd1b20ebb83c8ef5e4d688ad2ba/CMakeLists.txt"
+    },
+    "src/main.cpp": {
+      "sha256": "0874464d26f982c1125d7080ec4871af70d4e32f57d44ea4b8349349a677f382",
+      "url": "https://github.com/apothemm/csv-scout/blob/7bdd63c66cc19dd1b20ebb83c8ef5e4d688ad2ba/src/main.cpp"
+    },
+    "src/csv.hpp": {
+      "sha256": "02a885674e7c5840ded345f0a3f9ddb5204c6f14ada4185cf6f3bc0671f96959",
+      "url": "https://github.com/apothemm/csv-scout/blob/7bdd63c66cc19dd1b20ebb83c8ef5e4d688ad2ba/src/csv.hpp"
+    },
+    "tests/tests.cpp": {
+      "sha256": "04e7d1d956ab131f01e6623a28f32cde2fd12d885a5d98388686432a3f44c902",
+      "url": "https://github.com/apothemm/csv-scout/blob/7bdd63c66cc19dd1b20ebb83c8ef5e4d688ad2ba/tests/tests.cpp"
+    }
+  }
+}

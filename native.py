@@ -9,6 +9,7 @@ imports=['fwrite','fread','printf','putchar','exit','scanf','rand','srand','_tim
 IAT=0x1030  # prepend fwrite and fread without moving any existing import
 refs={'lea rcx, [rip+'+key+']':('488d0d',0x16e8+4*i) for i,key in enumerate(['fmtstr','fmtint','fmtchar','clear'])}
 refs.update({'call '+name:('ff15',IAT+8*i) for i,name in enumerate(imports)})
+refs['call __getmainargs']=('ff15',0x16d0)
 refs['call Sleep']=('ff15',IAT+8*(len(imports)+1))
 user32=['MessageBoxA','RegisterClassA','CreateWindowExA','ShowWindow','UpdateWindow','GetMessageA','TranslateMessage','DispatchMessageA','DefWindowProcA','DestroyWindow','PostQuitMessage','SetWindowTextA','GetDlgItemInt','SetDlgItemInt','SetDlgItemTextA']
 for j,symbol in enumerate(user32):refs['call '+symbol]=('ff15',IAT+8*(len(imports)+3+j))
@@ -110,14 +111,14 @@ def backend():
  proc('回填',[setv('序号',1),repeat(size('待定位置'),C('符号地址',item('待定标签',i)),C('小端32',minus(V('目标地址'),item('下一地址',i))),replace(chunks,item('待定位置',i),le),inc('序号'))])
  # Literal data follows a jump, and is referenced with a negative RIP displacement.
  j=V('字位');c=char(text,j);lit=V('字符串');u=V('串编码')
- proc('字符串常量',[setv('字位',2),setv('字符串',''),until(Not(lt(j,length(text))),If(eq(c,'\\'),[inc('字位'),*choose(eq(c,'n'),[ap('字符串','\n')],eq(c,'r'),[ap('字符串','\r')],eq(c,'t'),[ap('字符串','\t')],Or(eq(c,'\\'),eq(c,'"')),[ap('字符串',c)],[C('报错','不支持的转义')])],[ap('字符串',c)]),inc('字位')),setv('串编码',cat(node('localio_utf8',dict(TEXT=lit)),'00')),C('小端32',div(length(u),2)),C('指令',cat('jmp over ',text),cat('e9',le)),setv('串地址',pc),C('追加机器码',u),C('相对寻址','lea rdx, [rip+literal]','488d15',V('串地址'))],'字面量')
+ proc('字符串常量',[C('连接相邻字面量',text),C('小端32',div(length(u),2)),C('指令',cat('jmp over ',V('相邻字面串')),cat('e9',le)),setv('串地址',pc),C('追加机器码',u),C('相对寻址','lea rdx, [rip+literal]','488d15',V('串地址'))],'字面量')
  def raw(x):return ap('EXE',x)
  def dw(x):return C('写DWORD',x)
  def pad(x):return C('补零到',x)
  proc('写DWORD',[C('小端32',x),raw(le)],'数')
- proc('补零到',[If(gt(length(image),mul(x,2)),[C('报错','PE 字段越界')]),repeat(minus(x,div(length(image),2)),raw('00'))],'数')
+ proc('补零到',[If(gt(length(image),mul(x,2)),[C('报错',cat('PE 字段越界: 当前位置 ',div(length(image),2),' 目标 ',x))]),repeat(minus(x,div(length(image),2)),raw('00'))],'数')
  z=V('代码长度');rawsize=V('文件对齐长度')
- proc('PE文件头',[setv('EXE','4d5a'),pad(60),dw(64),raw('50450000'),raw('64860200'),pad(84),raw('f0002300'),raw('0b020100'),dw(rawsize),dw(3072),dw(0),dw(8192),dw(8192),dw(1073741824),dw(1),dw(4096),dw(512),dw(6),dw(0),dw(6),dw(0),dw(plus(8192,mul(ceil(div(z,4096)),4096))),dw(512),dw(0),raw('03000081'),dw(1048576),dw(0),dw(4096),dw(0),dw(1048576),dw(0),dw(4096),dw(0),dw(0),dw(16),pad(208),dw(0x1800),dw(180),pad(296),dw(IAT),dw(8*(len(imports)+6+len(user32))),pad(328)])
+ proc('PE文件头',[setv('EXE','4d5a'),pad(60),dw(64),raw('50450000'),raw('64860200'),pad(84),raw('f0002300'),raw('0b020100'),dw(rawsize),dw(3072),dw(0),dw(8192),dw(8192),dw(1073741824),dw(1),dw(4096),dw(512),dw(6),dw(0),dw(6),dw(0),dw(plus(8192,mul(ceil(div(z,4096)),4096))),dw(512),dw(0),raw('03000081'),dw(1048576),dw(0),dw(4096),dw(0),dw(1048576),dw(0),dw(4096),dw(0),dw(0),dw(16),pad(208),dw(0x1800),dw(200),pad(296),dw(IAT),dw(8*(len(imports)+6+len(user32))),pad(328)])
  proc('节表',[raw('2e69646174610000'),dw(4096),dw(4096),dw(3072),dw(512),pad(364),raw('400000c0'),raw('2e74657874000000'),dw(z),dw(8192),dw(rawsize),dw(3584),pad(404),raw('20000060'),pad(512)])
  # Separate CRT and Windows import descriptors. 1200..15ff remain reserved for globals.
  win=IAT+8*(len(imports)+1)
@@ -130,9 +131,10 @@ def backend():
   thunks.extend([dw(offset),dw(0)]);names.append(raw(data.hex()));offset+=len(data)
  # Keep existing import slots stable; descriptors live past global storage.
  kernel2=win+16+8*(len(user32)+1)
- assert offset<=0x16e8 and kernel2+16<=0x11d0
+ argname=b'\0\0__getmainargs\0'
+ assert offset+len(argname)<=0x16d0 and kernel2+16<=0x11d0
  thunks.extend([dw(0),dw(0)])  # terminator for the Sleep import
- extra=[];pos=0x18c0
+ extra=[];pos=0x18c8
  for api in user32+['GetModuleHandleA']:
   if api=='GetModuleHandleA':thunks.extend([dw(0),dw(0)])
   data=b'\0\0'+api.encode('ascii')+b'\0'
@@ -157,5 +159,10 @@ def backend():
   pxnames.append(raw(data.hex()));pxthunks.extend([dw(pxpos),dw(0)]);pxpos+=len(data)
  assert pxpos<=0x1020 and 0x11d0+8*(len(pixel_gdi)+1)<=0x11e8
  descriptors.extend([dw(0),dw(0),dw(0),dw(0x11e8),dw(0x11d0)])
- proc('导入表',[*pxnames,pad(544),raw(b'USER32.dll\0'.hex()),pad(560),*thunks,dw(0),dw(0),pad(976),*pxthunks,dw(0),dw(0),pad(1000),raw(b'GDI32.dll\0'.hex()),pad(1920),raw('6d73766372742e646c6c00'),pad(1936),raw('4b45524e454c33322e646c6c00'),pad(1952),*names,pad(512+0x6e8),raw('2573000025640000202563001b5b324a1b5b4800'),pad(2304),raw('72620000776200002564200025670000'),pad(2320),raw(V('全局数据')),pad(2560),*descriptors,pad(2752),*extra,pad(3072),*more,pad(3264),*api_names,pad(3584)])
+ # Additional CRT descriptor keeps existing import addresses stable.
+ descriptors.extend([dw(0),dw(0),dw(0),dw(dll),dw(0x16d0)])
+ assert len(descriptors)==9*5
+ proc('导入表',[*pxnames,pad(544),raw(b'USER32.dll\0'.hex()),pad(560),*thunks,dw(0),dw(0),pad(976),*pxthunks,dw(0),dw(0),pad(1000),raw(b'GDI32.dll\0'.hex()),pad(1920),raw('6d73766372742e646c6c00'),pad(1936),raw('4b45524e454c33322e646c6c00'),pad(1952),*names,raw(argname.hex()),pad(512+0x6d0),dw(offset),dw(0),dw(0),dw(0),pad(512+0x6e8),raw('2573000025640000202563001b5b324a1b5b4800'),pad(2304),raw('72620000776200002564200025670000'),pad(2320),raw(V('全局数据')),pad(2560),*descriptors,pad(2760),*extra,pad(3072),C('附加导入数据')])
+ proc('附加导入数据',[*more,pad(3264),*api_names,pad(3584)])
  proc('生成PE',[C('回填'),setv('代码长度',minus(pc,8192)),setv('文件对齐长度',mul(512,ceil(div(z,512)))),C('PE文件头'),C('节表'),C('导入表'),setv('序号',1),repeat(size(chunks),raw(item(chunks,i)),inc('序号')),pad(plus(3584,rawsize))])
+

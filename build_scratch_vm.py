@@ -120,6 +120,17 @@ def emit(source):
    root=stack([node('event_whenflagclicked'),*body]);blocks[root].update(x=10,y=10)
   else:proc('VM '+f.name,body,*params)
 
+def write_project(z, doc, assets):
+ # Stable ZIP member order and metadata make a rebuild comparable byte for byte.
+ def member(name, data):
+  info=zipfile.ZipInfo(name,(1980,1,1,0,0,0))
+  info.create_system=0
+  info.external_attr=0x20
+  info.compress_type=zipfile.ZIP_DEFLATED
+  z.writestr(info,data)
+ member('project.json',js(doc))
+ for key in sorted(assets):member(key,assets[key])
+
 def build():
  emit(Path('scratch_cpu.blocks').read_text(encoding='utf8'))
  emit(Path('scratch_runtime.blocks').read_text(encoding='utf8'))
@@ -148,8 +159,7 @@ def build():
  sprite=dict(isStage=False,name='Block VM',variables={},lists={},broadcasts={},blocks={'u'+k:v for k,v in blocks.items()},comments={},currentCostume=0,costumes=[dict(assetId=h,name='VM',dataFormat='svg',md5ext=h+'.svg',rotationCenterX=0,rotationCenterY=0)],sounds=[],volume=100,layerOrder=1,visible=False,x=0,y=0,size=100,direction=90,draggable=False,rotationStyle='all around')
  doc['targets'].append(sprite);doc['extensions'].append('pen')
  with zipfile.ZipFile('ScratchVM.sb3','w',zipfile.ZIP_DEFLATED) as z:
-  z.writestr('project.json',js(doc))
-  for k,vv in assets.items():z.writestr(k,vv)
+  write_project(z,doc,assets)
  # A pen-only, self-contained demonstration, without the compiler or any local extension.
  sample=Path('out/pointers48/Pointers.exe')
  if sample.exists():
@@ -159,8 +169,7 @@ def build():
   stage['variables']['vVM.demo'][1]=sample.read_bytes().hex()
   doc['extensions']=['pen']
   with zipfile.ZipFile('BlockVM-only.sb3','w',zipfile.ZIP_DEFLATED) as z:
-   z.writestr('project.json',js(doc))
-   for k,vv in assets.items():z.writestr(k,vv)
+   write_project(z,doc,assets)
  print('VM:',len(blocks),'blocks',len(procedures),'procedures')
 initial={'ascii':[chr(i) for i in range(256)],'hex':list('0123456789abcdef'),'pow2':[str(2**i) for i in range(64)]}
 
@@ -171,6 +180,9 @@ cjk=ImageFont.truetype('msyh.ttc',16)
 extra='你好世界中文测试编译器程序输出输入结果成功失败错误文件运行开始结束欢迎使用虚拟机积木终端计算机，。！？：、（）【】'+''.join(sorted(set(''.join(p.read_text(encoding='utf8',errors='ignore') for p in Path('files').glob('*.cpp')))))
 extra=''.join(dict.fromkeys(c for c in extra if 0x3000<=ord(c)<0xd800 or 0xff00<=ord(c)<0xfff0))[:2048]
 initial['unicode']=[''.join(chr(j) if not 0xd800<=j<=0xdfff else '�' for j in range(i,i+256)) for i in range(0,65536,256)]
+# ASCII controls can be normalized by the project loader. Byte values below
+# 128 are dispatched through the separate ASCII table, not this page.
+initial['unicode'][0]=' '*128+''.join(chr(i) for i in range(128,256))
 initial['marks']=[chr(0xe000+i) if 97<=i<=122 else chr(i) for i in range(128)]+list(extra)
 initial['glyphKeys']=['@'+c for c in initial['marks']]
 for key in ['fontStart','fontCount','fontX','fontY','fontEnd']:initial[key]=[]

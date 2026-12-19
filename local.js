@@ -34,7 +34,7 @@ class LocalIO {
   utf8({TEXT}){return Array.from(new TextEncoder().encode(String(TEXT)),n=>n.toString(16).padStart(2,'0')).join('')}
   launch({HEX}){window.lab?.start(String(HEX))}
   vmstate(){return window.ScratchPanel?window.lab?.get('status')||'idle':window.lab?.cpu?.status||'idle'}
-  async binary({HEX}){await this.request('binary',{root:this.root||'main.cpp',src:this.src,hex:String(HEX)});if(window.ScratchPanel&&!this.last)await window.lab.mount(String(HEX))}
+  async binary({HEX}){await this.request('binary',{root:this.root||'main.cpp',src:this.src,hex:String(HEX)});if(window.ScratchPanel&&!this.last){try{await window.lab.mount(String(HEX))}catch(e){this.last="VM 未启动："+e.message}}}
 }
 const lightTheme=document.createElement('style');
 lightTheme.textContent=`

@@ -3,7 +3,7 @@ def install_buffers(env):
  globals().update({k:v for k,v in env.items() if not k.startswith('_')})
  def call(name):return E('save and align stack','call '+name,'restore stack')
  st=item('类型',a)
- proc('字符局部',[If(isT('*'),[adv,C('绑定','cp80',0),If(isT('='),[adv,C('字符指针赋值',size(sym))])],
+ proc('字符局部',[If(isT('*'),[adv,If(isT('*'),[adv,C('绑定','argv84',0),If(isT('='),[C('参数表写入',size(sym))])],[C('绑定','cp80',0),If(isT('='),[adv,C('字符指针赋值',size(sym))])])],
   [C('绑定','buf80',0),If(Not(eq(rank,1)),[fail('E802 需要一维字符数组')]),
    If(isT('='),[adv,If(Not(eq(char(t),quote)),[fail('E803 需要字符串字面量')]),
     If(ok,[C('字符基址',size(sym)),C('字符串常量',t),ins('push string','52'),adv,

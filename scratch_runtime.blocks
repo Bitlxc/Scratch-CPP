@@ -105,8 +105,12 @@ def allocate(n):
     while ai<size(freeN) and ptr==0:
         if freeN[ai]>=amount:
             ptr=freeP[ai]
-            freeP[ai]=ptr+amount
-            freeN[ai]=freeN[ai]-amount
+            if freeN[ai]==amount:
+                drop(freeN,ai)
+                drop(freeP,ai)
+            else:
+                freeP[ai]=ptr+amount
+                freeN[ai]=freeN[ai]-amount
         ai+=1
     if ptr==0 and heap+amount<=4194304:
         ptr=heap
@@ -120,10 +124,28 @@ def release(p):
         fi=find(alloc,p)
         if fi<0:fail('invalid free')
         else:
-            append(freeP,p)
-            append(freeN,sizes[fi])
+            holeStart=p
+            holeEnd=p+sizes[fi]
             drop(alloc,fi)
             drop(sizes,fi)
+            # Free ranges are disjoint and never adjacent. Scan backwards so
+            # removing either neighbour does not invalidate the next index.
+            holeIndex=size(freeN)
+            while holeIndex>0:
+                holeIndex-=1
+                if freeP[holeIndex]+freeN[holeIndex]==holeStart:
+                    holeStart=freeP[holeIndex]
+                    drop(freeP,holeIndex)
+                    drop(freeN,holeIndex)
+                elif freeP[holeIndex]==holeEnd:
+                    holeEnd+=freeN[holeIndex]
+                    drop(freeP,holeIndex)
+                    drop(freeN,holeIndex)
+            # Return trailing space to the bump allocator, never across argv.
+            if holeEnd==heap:heap=holeStart
+            else:
+                append(freeP,holeStart)
+                append(freeN,holeEnd-holeStart)
 
 def copyBytes(to,src,n):
     if n>4194304:fail('copy size')
@@ -187,14 +209,14 @@ def printText(s):
     displayText(s,s)
 
 def getInput(fmt,dest):
-    if fmt!='raw':
+    if not (fmt in ['raw','%c']):
         while inputAt<size(inputBytes) and inputBytes[inputAt] in [9,10,11,12,13,32]:inputAt+=1
     if inputAt>=size(inputBytes):
         if eof==1:reg[0]=4294967295
         else:
             inputNeed=inputAt
             status='input'
-    elif fmt=='raw' or fmt=='%c':
+    elif fmt in ['raw','%c',' %c']:
         if fmt=='raw':reg[0]=inputBytes[inputAt]
         else:
             store(dest,1,inputBytes[inputAt])
@@ -227,7 +249,32 @@ def runtime(name):
     u=reg[8]
     h=reg[9]
     reg[0]=0
-    if name=='exit':
+    if name=='__getmainargs':
+        # Reserve the process arguments before user malloc. Count NUL-delimited
+        # strings, including empty arguments, and terminate the pointer array.
+        argCount=0
+        argAt=0
+        for _ in range(size(argBytes)):
+            if argBytes[argAt]==0:argCount+=1
+            argAt+=1
+        argTable=heap
+        argData=argTable+8*(argCount+1)
+        heap=(argData+size(argBytes)+15)//16*16
+        store(a,4,argCount)
+        store(b,8,argTable)
+        store(u,8,0)
+        argAt=0
+        argIndex=0
+        argStart=0
+        for _ in range(size(argBytes)):
+            if argAt==argStart:
+                store(argTable+8*argIndex,8,argData+argAt)
+                argIndex+=1
+            store(argData+argAt,1,argBytes[argAt])
+            if argBytes[argAt]==0:argStart=argAt+1
+            argAt+=1
+        store(argTable+8*argCount,8,0)
+    elif name=='exit':
         exitCode=(a+2147483648)%4294967296-2147483648
         status='exited'
         dirty=1
@@ -404,24 +451,30 @@ def fileAPI(fn):
         string(b)
         modeStr=text
         nameOK=1
+        if length(path)<5 or length(path)>52:nameOK=0
         ii=0
         while ii<length(path)-4:
-            if not contains('abcdefghijklmnopqrstuvwxyz0123456789_-',letter(path,ii)):nameOK=0
+            if not contains('abcdefghijklmnopqrstuvwxyz0123456789_- ',letter(path,ii)):nameOK=0
             ii+=1
         ext=join(letter(path,ii),letter(path,ii+1),letter(path,ii+2),letter(path,ii+3))
         fileNo=find(files,path)
-        if modeStr=='wb' and fileNo<0 and nameOK==1 and ext in ['.sav','.bmp'] and size(files)<64:
+        if modeStr in ['wb','ab'] and fileNo<0 and nameOK==1 and ext in ['.sav','.bmp','.txt','.bin','.csv'] and size(files)<64:
             append(files,path)
             append(contents,'')
             fileNo=size(files)-1
-        if fileNo>=0 and size(handles)<32 and nameOK==1 and (modeStr=='rb' or (modeStr=='wb' and ext in ['.sav','.bmp'])):
+        if fileNo>=0 and size(handles)<32 and nameOK==1 and (modeStr=='rb' or (modeStr in ['wb','ab'] and ext in ['.sav','.bmp','.txt','.bin','.csv'])):
             handle=6144
             while find(handles,handle)>=0:handle+=8
             append(handles,handle)
             append(fileIds,fileNo)
-            append(modes,modeStr)
-            append(offsets,0)
-            append(staged,'')
+            if modeStr=='ab':
+                append(modes,'wb')
+                append(offsets,length(contents[fileNo])//2)
+                append(staged,contents[fileNo])
+            else:
+                append(modes,modeStr)
+                append(offsets,0)
+                append(staged,'')
             append(cap,65536+983040*(ext=='.bmp'))
             reg[0]=handle
     elif fn=='fclose':
@@ -461,6 +514,11 @@ def fileAPI(fn):
                         emitFile(value)
                         ii+=1
                     reg[0]=u
+    elif fn=='fprintf' and a==6224 and b==5864:
+        string(u)
+        stderrText=join(stderrText,text)
+        displayText(text,marked)
+        reg[0]=si
     elif fn=='fprintf':
         fd=find(handles,a)
         if fd>=0 and modes[fd]=='wb':

@@ -1,0 +1,22 @@
+{
+  "repo": "jun6000/todoCLIplus",
+  "commit": "91178144cbf56037ca633cdedbaade4838cffa44",
+  "files": {
+    "LICENSE": {
+      "sha256": "054c18cfa032432f93f7d84afa8288a462f09cee13176730d239710a29db3d88",
+      "url": "https://github.com/jun6000/todoCLIplus/blob/91178144cbf56037ca633cdedbaade4838cffa44/LICENSE"
+    },
+    "main.cpp": {
+      "sha256": "1ac56e0b9d97e261ead8181aeff11b30623e664cc523b728aaef0d5a372ae83e",
+      "url": "https://github.com/jun6000/todoCLIplus/blob/91178144cbf56037ca633cdedbaade4838cffa44/main.cpp"
+    },
+    "todoFn.h": {
+      "sha256": "aa64a5554b06991d9f0d015323f21d7fcf4dc7442fb1240e24af5612eebfc8fd",
+      "url": "https://github.com/jun6000/todoCLIplus/blob/91178144cbf56037ca633cdedbaade4838cffa44/todoFn.h"
+    },
+    "todoFn.cpp": {
+      "sha256": "c9dd03904523a088ed22becd9e2a7acb2d48501b0ccbd502c612c70e6d2d4260",
+      "url": "https://github.com/jun6000/todoCLIplus/blob/91178144cbf56037ca633cdedbaade4838cffa44/todoFn.cpp"
+    }
+  }
+}

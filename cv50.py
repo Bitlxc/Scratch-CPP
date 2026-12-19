@@ -27,7 +27,7 @@ def install_cv(env):
   If(eq(V('形参限定'),1),[If(Or(eq(item('类型'),'ptr'),gt(item('维数'),0)),[add('只读目标',size(sym)),add('只读指针参数',refkey)],[add('只读槽',size(sym)),If(eq(item('类型'),'ref'),[add('只读引用参数',refkey)])])]),
   If(eq(V('指针自身限定'),1),[add('只读槽',size(sym))]),
   If(Or(eq(item('类型'),'ptr'),gt(item('维数'),0)),[add('指针形参位置',refkey)])])
- proc('检查指针参数',[If(And(gt(index('可写字串参数',paramkey()),0),Not(eq(kind,'cp80'))),[fail('E801 需要可写字符指针')]),If(And(eq(kind,'ptr'),And(eq(V('目标限定'),1),And(gt(index('指针形参位置',paramkey()),0),eq(index('只读指针参数',paramkey()),0)))),[fail('E503 指针实参丢失 const 限定')])])
+ proc('检查指针参数',[If(And(gt(index('参数表形参',paramkey()),0),Not(eq(kind,'argv84'))),[fail('E841 需要 char** 参数')]),If(And(gt(index('可写字串参数',paramkey()),0),Not(eq(kind,'cp80'))),[fail('E801 需要可写字符指针')]),If(And(eq(kind,'ptr'),And(eq(V('目标限定'),1),And(gt(index('指针形参位置',paramkey()),0),eq(index('只读指针参数',paramkey()),0)))),[fail('E503 指针实参丢失 const 限定')])])
  # Use true aliases for named int lvalues and array elements. Other const arguments
  # receive a distinct frame slot, including nested calls and local references.
  proc('临时整数地址',[C('表达式'),If(Not(anyof(kind,['int','double','bool','char'])),[fail('E507 const int& 需要数值')]),If(eq(kind,'double'),[C('标量转换','int')]),inc('占用',8),If(gt(used,2048),[fail('引用临时空间不足')]),C('小端32',minus(0,used)),*E('pop rax'),ins('store const reference temporary',disp('8985')),ins('address const reference temporary',disp('488d85')),*E('push rax'),setv('结果类型','ptr')])

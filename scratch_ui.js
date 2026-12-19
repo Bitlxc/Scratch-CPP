@@ -3,19 +3,20 @@ window.ScratchPanel=class {
  constructor(vm){
   this.vars=vm.runtime.getTargetForStage().variables;
   const panel=document.createElement('div');panel.id='scratch-panel';panel.style.cssText='position:fixed;bottom:8px;right:10px;width:430px;padding:10px;background:#eff7ff;border:1px solid #aad1df;color:#183755;border-radius:12px;z-index:99;font:13px/1.6 Consolas';
-  panel.innerHTML='<b>积木 VM · x64</b> <button id="vm-open">打开 EXE 和资源</button> <button id="vm-run">运行</button> <button id="vm-pause">暂停</button> <button id="vm-step">单步</button> <button id="vm-reset">重置</button> <button id="vm-stop">停止</button> <button id="vm-view">看积木</button><br><span id="vm-status"></span><br><input id="vm-input" placeholder="输入后按回车"><button id="vm-eof">EOF</button> 断点 <input id="vm-bp" size="7" placeholder="RVA"><button id="vm-up">↑</button><button id="vm-down">↓</button><span id="vm-files"></span><span id="vm-note"></span><details><summary>寄存器</summary><div id="vm-reg"></div></details>';
+  panel.innerHTML='<b>积木 VM · x64</b> <button id="vm-open">打开 EXE 和资源</button> <button id="vm-run">运行</button> <button id="vm-pause">暂停</button> <button id="vm-step">单步</button> <button id="vm-reset">重置</button> <button id="vm-stop">停止</button> <button id="vm-view">看积木</button><br><span id="vm-status"></span><br><label>启动参数 <input id="vm-args" size="36" value="[]" spellcheck="false" title="JSON 字符串数组，绿旗或重置后生效"></label><br><input id="vm-input" placeholder="输入后按回车"><button id="vm-eof">EOF</button> 断点 <input id="vm-bp" size="7" placeholder="RVA"><button id="vm-up">↑</button><button id="vm-down">↓</button><span id="vm-files"></span><span id="vm-note"></span><details><summary>寄存器</summary><div id="vm-reg"></div></details>';
   document.body.append(panel);const el=id=>panel.querySelector('#vm-'+id);
-  this.note=el('note');this.downloads=el('files');this.rev=0;
-  const open=document.createElement('input');open.type='file';open.accept='.exe,.sav,.bmp,.map';open.multiple=true;
+  this.args=el('args');this.note=el('note');this.downloads=el('files');this.rev=0;
+  const open=document.createElement('input');open.id='vm-picker';open.type='file';open.accept='.exe,.sav,.bmp,.map,.txt,.bin,.csv';open.multiple=true;
   el('open').onclick=()=>open.click();open.onchange=async()=>{
    try{
     const files=[...open.files],executables=files.filter(f=>/\.exe$/i.test(f.name));
-    if(executables.length!==1||files.length>65)throw Error('请选择一个 EXE 和最多 64 个资源');
+    if(executables.length>1||files.length-executables.length>64)throw Error('请选择一个 EXE，或先挂载资源再点绿旗');
     const hex=async f=>Array.from(new Uint8Array(await f.arrayBuffer()),n=>n.toString(16).padStart(2,'0')).join('');
     const assets={};for(const f of files)if(f!==executables[0]){
-     if(!/^[a-z0-9_-]+\.(sav|bmp|map)$/i.test(f.name)||f.size>1048576)throw Error('资源名称或大小不支持');
+     if(!/^[a-z0-9_ -]{1,48}\.(sav|bmp|map|txt|bin|csv)$/i.test(f.name)||f.size>1048576)throw Error('资源名称或大小不支持');
      assets[f.name]=await hex(f);
     }
+    if(!executables.length){this.pendingAssets=assets;this.note.textContent='待挂载 '+files.length+' 个文件，点绿旗生效';return}
     if(executables[0].size>524288)throw Error('EXE 超过 512 KiB');
     await this.start(await hex(executables[0]),assets);
    }catch(e){this.note.textContent=e.message}finally{open.value=''}
@@ -54,7 +55,7 @@ window.ScratchPanel=class {
   if(!this.prefix||this.get('mounted')!==this.current||this.get('revision')===this.rev)return;
   const files=this.files();this.rev=this.get('revision');this.downloads.replaceChildren();
   const saves={};for(const [name,data] of Object.entries(files)){
-   if(!/^[a-z0-9_-]+\.(sav|bmp)$/i.test(name))continue;
+   if(!/^[a-z0-9_ -]{1,48}\.(sav|bmp|txt|bin|csv)$/i.test(name))continue;
    if(/\.sav$/i.test(name))saves[name]=data;
    const link=document.createElement('button');link.textContent='↓ '+name;
    link.onclick=()=>{const bytes=new Uint8Array(data.length/2);for(let i=0;i<bytes.length;i++)bytes[i]=parseInt(data.slice(2*i,2*i+2),16);
@@ -63,13 +64,25 @@ window.ScratchPanel=class {
   }
   try{localStorage.setItem(this.prefix,JSON.stringify(saves))}catch(e){this.note.textContent='存储空间不足，请下载存档'}
  }
- async mount(hex,assets={}){
+ argumentBytes(){
+  let args;
+  try{args=JSON.parse(this.args.value.trim()||'[]')}catch{throw Error('启动参数应为 JSON 数组，如 ["-n","a b"]')}
+  if(!Array.isArray(args)||args.some(s=>typeof s!=='string'||s.includes('\0')))throw Error('启动参数必须是无 NUL 的字符串数组');
+  if(args.length>128)throw Error('最多 128 个启动参数');
+  const bytes=new TextEncoder().encode(['main.exe',...args,''].join('\0'));
+  if(bytes.length>16384)throw Error('启动参数总长度超过 16 KiB');
+  return Array.from(bytes);
+ }
+ async mount(hex,assets=this.pendingAssets||{}){
+  let bytes;
+  try{bytes=this.argumentBytes()}catch(e){this.note.textContent=e.message;throw e}
   this.flush();this.note.textContent='';this.downloads.replaceChildren();
   const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(hex.toLowerCase()));
   this.prefix='scratch49:'+Array.from(new Uint8Array(hash)).join('-');this.current=hex;
   let saved={};try{saved=JSON.parse(localStorage.getItem(this.prefix)||'{}')||{}}catch(e){this.note.textContent='读取存档失败'}
-  const entries=Object.entries({...saved,...assets}).filter(([k,v])=>/^[a-z0-9_-]+\.(sav|bmp|map)$/i.test(k)&&typeof v==='string'&&v.length<=2097152&&v.length%2===0&&/^[a-f0-9]*$/i.test(v)).slice(0,64);
+  const entries=Object.entries({...saved,...assets}).filter(([k,v])=>/^[a-z0-9_ -]{1,48}\.(sav|bmp|map|txt|bin|csv)$/i.test(k)&&typeof v==='string'&&v.length<=2097152&&v.length%2===0&&/^[a-f0-9]*$/i.test(v)).slice(0,64);
+  this.vars['lVM.argBytes'].value=bytes;
   this.vars['lVM.files'].value=entries.map(e=>e[0]);this.vars['lVM.contents'].value=entries.map(e=>e[1]);this.set('mounted',hex);this.rev=0;this.set('revision',0);
  }
- async start(hex,assets={}){if(!hex)return;await this.mount(hex,assets);this.set('load',hex);this.startTick()}
+ async start(hex,assets={}){if(!hex)return;try{await this.mount(hex,assets)}catch(e){this.note.textContent=e.message;return}this.set('load',hex);this.startTick()}
 };

@@ -2,3 +2,15 @@
 *.cmd text eol=crlf
 *.sb3 binary
 *.png binary
+
+examples/echo86/** -text
+
+examples/text87/** -text
+
+examples/todo88/** -text
+
+examples/todo89/** -text
+
+examples/clistats95/** -text
+
+examples/csv-scout95/** -text

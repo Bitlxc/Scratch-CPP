@@ -13,12 +13,31 @@ def install_records(env):
   add('成员类型表',typ),add('成员键',cat(rec,'::',t)),add('成员归属',rec),add('成员变量',t),
   add('成员总数',1),add('成员宽度',1),add('成员维数',0),add('成员偏移',mul(8,plus(1,V('字段号')))),add('成员默认值',0)
  ],'记录','类型名')
- proc('记录字段',[If(Not(one(char(t),letter)),[fail('需要字段名')]),If(gt(index('字段表',cat(rec,'.',t)),0),[fail('同名字段')]),C('注册记录成员',rec,typ),add('字段表',cat(rec,'.',t)),add('字段类型',typ),add('字段偏移',mul(8,V('字段号'))),inc('字段号'),adv,If(Or(has(typ,'vector:'),gt(index('记录名',typ),0)),[replace('可复制',size('记录名'),0)]),If(isT('='),[adv,If(Not(one(char(t),digit)),[fail('字段默认值需是十进制整数')]),add('字段缺省',t),adv],[add('字段缺省',0)])],'记录','类型名')
+ proc('记录静态声明',[If(Not(And(eq(V('COFF开关'),1),isT('int'))),[fail('E882 静态成员需要 COFF 模式和 int 类型')]),adv,
+  If(Not(one(char(t),letter)),[fail('E883 需要静态成员名')]),If(gt(index('静态成员名',cat(rec,'::',t)),0),[fail('E884 重复静态成员')]),
+  add('静态成员名',cat(rec,'::',t)),add('外部变量',cat(rec,'::',t)),add('全局类型','int'),adv,take(';')],'记录')
+ proc('记录字段',[If(Not(one(char(t),letter)),[fail('需要字段名')]),If(gt(index('字段表',cat(rec,'.',t)),0),[fail('同名字段')]),C('注册记录成员',rec,typ),add('字段表',cat(rec,'.',t)),add('字段类型',typ),add('字段偏移',mul(8,V('字段号'))),inc('字段号'),adv,If(Or(has(typ,'vector:'),gt(index('记录名',typ),0)),[replace('可复制',size('记录名'),0)]),If(isT('='),[adv,If(And(eq(typ,'bool'),anyof(t,['true','false'])),[add('字段缺省',plus(0,isT('true')))], [If(Not(one(char(t),digit)),[fail('字段默认值需是十进制整数')]),add('字段缺省',t)]),adv],[add('字段缺省',0)])],'记录','类型名')
  # Allocate in the owning function frame. The containing record and each text field have unique storage.
- proc('新记录',[C('分配区',mul(8,plus(1,total(rec)))),ins('save record address','504989c3'),*imm('record size','49c703',total(rec)),setv('字段位',0),repeat(total(rec),If(eq(item('字段类型',field_at(rec)),'string'),[C('分配区',256),ins('empty text','c60000')],[C('立即数',item('字段缺省',field_at(rec)))]),If(eq(item('字段类型',field_at(rec)),'double'),[C('浮点常量',item('字段缺省',field_at(rec))),C('弹出小数'),*imm('default double','f2410f1183',field_offset())],[*imm('initialize field','498983',field_offset())]),inc('字段位'))],'记录')
+ proc('新记录',[C('分配区',mul(8,plus(1,total(rec)))),ins('save record address','504989c3'),*imm('record size','49c703',total(rec)),setv('字段位',0),repeat(total(rec),If(eq(item('字段类型',field_at(rec)),'string'),[If(eq(V('COFF开关'),1),[ins('protect row and allocate empty text','4153b901000000'),*E('save and align stack','call malloc','restore stack'),ins('restore and verify','415b4885c0'),C('分支','jz ','0f84','containerFault')],[C('分配区',256)]),ins('empty text','c60000')],[C('立即数',item('字段缺省',field_at(rec)))]),If(eq(item('字段类型',field_at(rec)),'double'),[C('浮点常量',item('字段缺省',field_at(rec))),C('弹出小数'),*imm('default double','f2410f1183',field_offset())],[*imm('initialize field','498983',field_offset())]),inc('字段位'))],'记录')
  # Copy the zero-terminated text from rdx to rax. Preserve r10 and r11.
- proc('复制内容',[ins('text index','31c9'),mark('A'),ins('read text byte','448a040a'),ins('write text byte','44880408'),ins('end of string','4584c0'),jump('E','jz '),ins('next byte','ffc181f9ff000000'),jump('A','jnz '),ins('truncated text terminator','c6040800'),mark('E')],'编号')
- proc('复制记录',[ins('source r10, destination r11','415a415b'),setv('字段位',0),repeat(total(rec),If(eq(item('字段类型',field_at(rec)),'double'),[*imm('read double field','f2410f1082',field_offset()),*imm('copy double field','f2410f1183',field_offset())],[*imm('source field','498b92',field_offset()),If(eq(item('字段类型',field_at(rec)),'string'),[*imm('destination buffer','498b83',field_offset()),fresh,C('复制内容',label)],[*imm('copy value','498993',field_offset())])]),inc('字段位'))],'记录')
+ # In COFF mode the record owns each string. RAX addresses its pointer slot;
+ # copy before releasing the old buffer so even aliased assignments are safe.
+ def crt88(name):return E('save and align stack','call '+name,'restore stack')
+ owned88=eq(V('COFF开关'),1)
+ proc('复制所持文本',[
+  ins('save rows, slot and source','4152415350524889d1'),*crt88('strlen'),
+  ins('reserve bytes including nul','48ffc0504889c1'),*crt88('malloc'),ins('check text allocation','4885c0'),C('分支','jz ','0f84','containerFault'),
+  ins('copy count and source','4889c141585a'),*crt88('memmove'),
+  ins('exchange owned buffer','5a488b0a488902'),*crt88('free'),ins('restore row pointers','415b415a')])
+ proc('复制内容',[If(owned88,[C('复制所持文本')],[C('复制定长内容',q)])],'编号')
+ proc('释放记录文本',[setv('释放字段序号',0),repeat(total(rec),
+  If(eq(item('字段类型',plus(start(rec),V('释放字段序号'))),'string'),[
+   ins('keep record address','50'),*imm('load owned field','488b88',mul(8,plus(1,V('释放字段序号')))),*crt88('free'),*E('pop rax')]),inc('释放字段序号'))],'记录')
+ proc('清理局部文本',[If(gt(item('维数',obj),0),[
+  setv('释放行号',0),repeat(mul(item('行数',obj),item('列宽',obj)),access('reference',obj),*imm('record array slot','488b80',mul(8,V('释放行号'))),C('释放记录文本',rec),inc('释放行号'))],
+  [access('reference',obj),C('释放记录文本',rec)])],'对象','记录')
+ proc('复制定长内容',[ins('text index','31c9'),mark('A'),ins('read text byte','448a040a'),ins('write text byte','44880408'),ins('end of string','4584c0'),jump('E','jz '),ins('next byte','ffc181f9ff000000'),jump('A','jnz '),ins('truncated text terminator','c6040800'),mark('E')],'编号')
+ proc('复制记录',[ins('source r10, destination r11','415a415b'),setv('字段位',0),repeat(total(rec),If(eq(item('字段类型',field_at(rec)),'double'),[*imm('read double field','f2410f1082',field_offset()),*imm('copy double field','f2410f1183',field_offset())],[*imm('source field','498b92',field_offset()),If(eq(item('字段类型',field_at(rec)),'string'),[If(owned88,imm('owned field slot','498d83',field_offset()),imm('destination buffer','498b83',field_offset())),fresh,C('复制内容',label)],[*imm('copy value','498993',field_offset())])]),inc('字段位'))],'记录')
  proc('传值记录',[If(eq(item('可复制',index('记录名',rec)),0),[fail('暂不支持嵌套容器按值传参')]),C('新记录',rec),access('reference',obj),*E('push rax'),C('复制记录',rec),ins('new record','4c89d8'),access('wide',obj)],'对象','记录')
  # Two passes: skip the list during signature discovery, then index each expression
  # before emitting any of them. C++ evaluates these in field declaration order.
@@ -45,13 +64,16 @@ def install_records(env):
  ],'记录','值')
  proc('初始化成员值',[
   setv('游标',a),If(isT('('),[C('求初值',')')],[C('求初值','}')]),
-  If(eq(item('字段类型',obj),'double'),[
+  If(eq(item('字段类型',obj),'string'),[
+   If(Not(eq(kind,'string')),[fail('E885 字符串成员需要 string 初值')]),
+   ins('source and this','5a4c8b5df8'),If(owned88,imm('member pointer slot','498d83',plus(8,item('字段偏移',obj))),imm('member text storage','498b83',plus(8,item('字段偏移',obj)))),fresh,C('复制内容',label)
+  ],[If(eq(item('字段类型',obj),'double'),[
    C('标量转换','double'),C('弹出小数'),ins('load this','4c8b5df8'),*imm('initialize double member','f2410f1183',plus(8,item('字段偏移',obj)))
   ],[
    If(Not(anyof(item('字段类型',obj),['int','bool','char'])),[fail('构造列表仅支持数值字段')]),
    If(Not(anyof(kind,['int','char','bool','double'])),[fail('需要数值初值')]),C('标量转换','int'),
    ins('value and this','584c8b5df8'),*imm('initialize member','498983',plus(8,item('字段偏移',obj)))
-  ])
+  ])])
  ],'对象','值')
  proc('求初值',[adv,If(eq(t,a),[*E('xor eax, eax','push rax'),setv('结果类型','int')],[C('表达式')]),take(a)],'值')
  # Index numeric constructors by accepted arity (including this). Special
@@ -70,7 +92,7 @@ def install_records(env):
   *choose(And(isT('const'),And(eq(nextT,rec),eq(at(2),'&'))),[inc('游标',4),C('登记特殊构造',rec,'copy')],
    And(isT(rec),eq(nextT,'&&')),[inc('游标',3),C('登记特殊构造',rec,'move')],
    [setv('构造参数数',1),setv('构造必需数',1),
-    clear('构造形参暂存'),loop(isT(')'),If(Not(anyof(t,['int','char','bool','double'])),[fail('构造参数需要数值类型')]),add('构造形参暂存',t),
+    clear('构造形参暂存'),loop(isT(')'),If(isT('std'),eat('std','::')),If(Not(anyof(t,['int','char','bool','double','string'])),[fail('构造参数需要数值或 string 类型')]),add('构造形参暂存',t),
      inc('游标',2),If(isT('='),[inc('游标',2)],[If(Not(eq(V('构造参数数'),V('构造必需数'))),[fail('默认参数必须位于末尾')]),inc('构造必需数')]),
      inc('构造参数数'),If(Not(isT(')')),[take(',')])),
     replace('成员名',size('成员名'),key(rec,V('构造参数数'))),
@@ -88,7 +110,9 @@ def install_records(env):
  # Arguments are already stacked. Promote in place after overload resolution.
  proc('构造参数转换',[
   setv('构造序号',arity()),loop(eq(V('构造序号'),1),
-   If(eq(item('构造形参类型',index('构造形参键',cat(a,'/',V('构造序号')))),'double'),[
+   setv('目标构造参数',item('构造形参类型',index('构造形参键',cat(a,'/',V('构造序号'))))),
+   If(Not(eq(eq(V('目标构造参数'),'string'),eq(item('构造实参类型'),'string'))),[fail('E886 构造参数类型不匹配')]),
+   If(eq(V('目标构造参数'),'double'),[
     If(Not(eq(item('构造实参类型'),'double')),[C('小端32',mul(8,minus(arity(),V('构造序号')))),ins('promote stacked int',disp('f20f2a8424')),ins('store promoted argument',disp('f20f118424'))])
    ],[If(eq(item('构造实参类型'),'double'),[fail('整型构造参数需要显式转换')])]),
    pop('构造实参类型'),inc('构造序号',-1))
@@ -109,8 +133,8 @@ def install_records(env):
  proc('构造首参数',[
   If(And(isT('std'),eq(at(2),'move')),[*eat('std','::','move','('),C('表达式'),take(')'),add('实参数量',2),C('构造同型对象',rec,'move'),pop('实参数量')],[
    C('表达式'),add('实参数量',2),If(eq(kind,rec),[C('构造同型对象',rec,'copy')],[
-    If(Not(anyof(kind,['int','char','bool','double'])),[fail('构造参数需要数值')]),add('构造实参类型',kind),
-    loop(Not(isT(',')),adv,C('表达式'),If(Not(anyof(kind,['int','char','bool','double'])),[fail('构造参数需要数值')]),add('构造实参类型',kind),replace('实参数量',size('实参数量'),plus(1,arity()))),C('调用普通构造',rec)]),pop('实参数量')])
+    If(Not(anyof(kind,['int','char','bool','double','string'])),[fail('构造参数需要数值')]),add('构造实参类型',kind),
+    loop(Not(isT(',')),adv,C('表达式'),If(Not(anyof(kind,['int','char','bool','double','string'])),[fail('构造参数需要数值')]),add('构造实参类型',kind),replace('实参数量',size('实参数量'),plus(1,arity()))),C('调用普通构造',rec)]),pop('实参数量')])
  ],'记录')
  proc('构造局部记录',[
   *choose(Or(isT('('),And(isT('{'),hasctor(rec))),[If(isT('('),[C('直接构造',rec,')')],[C('直接构造',rec,'}')])],
@@ -269,4 +293,4 @@ def install_records(env):
    [C('复制记录',rec)])
  ],'记录','值')
  proc('写记录地址',[If(isT('.'),[C('写入记录字段',rec)],[C('记录赋值语句',rec,t)])],'记录')
- proc('写入记录字段',[adv,setv('成员号',index('字段表',cat(rec,'.',t))),If(eq(fkey,0),[fail('未知字段')]),adv,*imm('member address','584805',plus(8,item('字段偏移',fkey))),*E('push rax'),If(eq(item('字段类型',fkey),'string'),[ins('buffer pointer','58488b0050'),If(isT('['),[adv,C('表达式'),take(']'),take('='),C('表达式'),ins('write string byte','58595a88040a')],[take('='),C('表达式'),If(Not(eq(kind,'string')),[fail('需要字符串')]),*E('pop rdx','pop rax'),fresh,C('复制内容',label)])],[If(eq(item('字段类型',fkey),'double'),[C('写小数元素',t)],[C('写元素',t)])])],'记录')
+ proc('写入记录字段',[adv,setv('成员号',index('字段表',cat(rec,'.',t))),If(eq(fkey,0),[fail('未知字段')]),adv,*imm('member address','584805',plus(8,item('字段偏移',fkey))),*E('push rax'),If(eq(item('字段类型',fkey),'string'),[If(Or(Not(owned88),isT('[')),[ins('buffer pointer','58488b0050')]),If(isT('['),[adv,C('表达式'),take(']'),take('='),C('表达式'),ins('write string byte','58595a88040a')],[take('='),C('表达式'),If(Not(eq(kind,'string')),[fail('需要字符串')]),*E('pop rdx','pop rax'),fresh,C('复制内容',label)])],[If(eq(item('字段类型',fkey),'double'),[C('写小数元素',t)],[C('写元素',t)])])],'记录')

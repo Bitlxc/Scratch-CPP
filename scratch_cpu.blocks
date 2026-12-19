@@ -175,6 +175,7 @@ def boot():
     error=''
     status='loading'
     output=''
+    stderrText=''
     steps=0
     exitCode=0
     heap=1048576
@@ -258,7 +259,7 @@ def boot():
     imports=value
     di=0
     table=1
-    while di<8 and table!=0:
+    while di<9 and table!=0:
         read(imports+di*20+16,4)
         table=value
         if table!=0:

@@ -1,0 +1,2 @@
+https://github.com/snewell/codeeval/blob/44b93311f26eebda90172090ba60208a8e12ec9b/echo.cpp
+SHA256 055d9e7df289e753f92d81ec4fffaeca165f4b4c18d31e8261a59a0099183d03

@@ -1,0 +1,27 @@
+{
+  "repo": "dpmcmlxxvi/clistats",
+  "commit": "57ca4f15e137d2d1fe31b3673c80e6517b04e685",
+  "license": "MIT",
+  "files": {
+    "LICENSE.txt": {
+      "sha256": "688c5c92a0399dd284e7ba504a91830f0b4bae0c2bb2684f98bce39e7ca97328",
+      "url": "https://github.com/dpmcmlxxvi/clistats/blob/57ca4f15e137d2d1fe31b3673c80e6517b04e685/LICENSE.txt"
+    },
+    "README.md": {
+      "sha256": "e5ef1755841d49611df202ae458be4973efea7722be35cb5a5b3b87caa7929d5",
+      "url": "https://github.com/dpmcmlxxvi/clistats/blob/57ca4f15e137d2d1fe31b3673c80e6517b04e685/README.md"
+    },
+    "CMakeLists.txt": {
+      "sha256": "446425e54d8f82dcf788c1d68d0e99d7a4606194804fb799487f17ae6c118c64",
+      "url": "https://github.com/dpmcmlxxvi/clistats/blob/57ca4f15e137d2d1fe31b3673c80e6517b04e685/CMakeLists.txt"
+    },
+    "src/clistats.cpp": {
+      "sha256": "fe7dfa1b71c0e003ea01cdc64491f0b9aebcf6be7d371d4569bb2476a80444ec",
+      "url": "https://github.com/dpmcmlxxvi/clistats/blob/57ca4f15e137d2d1fe31b3673c80e6517b04e685/src/clistats.cpp"
+    },
+    "test/clistatstest.cpp": {
+      "sha256": "25f6050f5aa43ffc539fd307e9f038e7b2d3d3540f9877ada4965f78371f648b",
+      "url": "https://github.com/dpmcmlxxvi/clistats/blob/57ca4f15e137d2d1fe31b3673c80e6517b04e685/test/clistatstest.cpp"
+    }
+  }
+}

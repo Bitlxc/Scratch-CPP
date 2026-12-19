@@ -5,14 +5,28 @@ import json, re, tempfile, mimetypes, sys, webbrowser, hashlib
 ROOT=Path(__file__).resolve().parent
 UI=ROOT/'turbowarp'
 def file_path(base,name):
- if not re.fullmatch(r'[\w-]{1,80}\.(?:cpp|hpp|obj|sbo|txt|json|csv|s|log)',name) or re.match(r'(?i)(?:con|prn|aux|nul|com\d|lpt\d)\.',name):raise ValueError('文件名或扩展名不允许')
+ if not re.fullmatch(r'[\w-]{1,80}\.(?:cpp|hpp|h|obj|sbo|txt|json|csv|s|log)',name) or re.match(r'(?i)(?:con|prn|aux|nul|com\d|lpt\d)\.',name):raise ValueError('文件名或扩展名不允许')
  d=base/'files';p=d/name
  if d.resolve()!=d or p.resolve().parent!=d or p.is_symlink():raise ValueError('路径不允许')
  return p
 def write(path,data):
  if len(data)>524288:raise ValueError('超过 512 KiB')
- with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as f:f.write(data)
- Path(f.name).replace(path)
+ # Windows can briefly keep the previous image mapped after the process exits.
+ import time
+ pending=None
+ try:
+  with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as f:
+   pending=Path(f.name)
+   f.write(data)
+  for delay in (0.02,0.05,0.1,0.2,0.4,None):
+   try:
+    pending.replace(path)
+    return
+   except PermissionError as exc:
+    if delay is None or path.suffix.lower()!='.exe' or getattr(exc,'winerror',None) not in (5,32):raise
+    time.sleep(delay)
+ finally:
+  if pending is not None:pending.unlink(missing_ok=True)
 class Server(ThreadingHTTPServer):
  def __init__(self,base=ROOT,port=18746):
   self.base=base;self.lock=Lock();super().__init__(('127.0.0.1',port),Handler);self.host='127.0.0.1:'+str(self.server_port);self.url='http://'+self.host
@@ -26,8 +40,9 @@ class Handler(BaseHTTPRequestHandler):
   if path=='/sw.js':return self.send(b'','application/javascript')
   if path=='/scratch':
    html=(UI/'editor').read_bytes().replace(b'</body>',b'<script src="/scratch_ui.js"></script><script src="/local.js"></script></body>');return self.send(html,'text/html; charset=utf-8')
-  if path in ['/','/editor']:return self.send(b'<meta http-equiv=refresh content=0;url=/scratch>', 'text/html')
-  if path in ['/ScratchVM.sb3','/scratch_ui.js','/local.js']:p=ROOT/path[1:]
+  if path in ['/','/editor']:
+   html=(UI/'editor').read_bytes().replace(b'</body>',b'<script src="/blockcpu.js"></script><script src="/terminal.js"></script><script src="/local.js"></script></body>');return self.send(html,'text/html; charset=utf-8')
+  if path in ['/ScratchVM.sb3','/scratch_ui.js','/Compiler.sb3','/local.js','/blockcpu.js','/terminal.js']:p=ROOT/path[1:]
   else:
    p=(UI/path.lstrip('/')).resolve()
    if UI not in p.parents or not p.is_file():return self.send(b'','text/plain',404)
@@ -50,7 +65,9 @@ class Handler(BaseHTTPRequestHandler):
     elif self.path in ('/read','/optional'):
      if p.stat().st_size>524288:raise ValueError('超过 512 KiB')
      result=p.read_text(encoding='utf-8-sig')
-    elif self.path=='/write':write(p,req['text'].encode())
+    elif self.path=='/write':
+     if p.suffix=='.h':raise ValueError('本地 .h 头文件仅可读取')
+     write(p,req['text'].encode())
     elif self.path=='/binary':
      src=file_path(base,req.get('root','main.cpp')).read_text(encoding='utf-8-sig')
      if src!=req['src']:raise ValueError('源码已变化，请重新编译')
@@ -62,12 +79,7 @@ class Handler(BaseHTTPRequestHandler):
    self.send(json.dumps({'value':result}).encode())
   except Exception as e:self.send(json.dumps({'error':str(e)}).encode(),code=400)
 if __name__=='__main__':
- for sub in ('files','out'): (ROOT/sub).mkdir(exist_ok=True)
- server=Server(port=0)
- url=server.url+'/scratch'
- print('Scratch C++  |  '+url, flush=True)
- print('Keep this window open. Press Ctrl+C to stop.', flush=True)
- if '--open' in sys.argv: webbrowser.open(url)
- try: server.serve_forever()
- except KeyboardInterrupt: pass
- finally: server.server_close()
+ (Path(__file__).resolve().parent/'out').mkdir(exist_ok=True)
+ route='/editor' if '--legacy' in sys.argv else '/scratch';server=Server(port=18746 if route=='/editor' else 18749);print(server.url+route,flush=True)
+ if '--open' in sys.argv:webbrowser.open(server.url+route)
+ server.serve_forever()

@@ -1,0 +1,22 @@
+{
+  "repo": "dumbsmile001/todo-manager",
+  "commit": "b088e85ccbc7a2a8653d41bfed01b7aed408061d",
+  "files": {
+    "LICENSE.txt": {
+      "sha256": "c6d6144ef3a02c46709d7a1a5a572e1b7ab0370cf510362dca2849340ef78480",
+      "url": "https://github.com/dumbsmile001/todo-manager/blob/b088e85ccbc7a2a8653d41bfed01b7aed408061d/LICENSE.txt"
+    },
+    "include/task.h": {
+      "sha256": "3fcd41754eda6e5b58b6d775449cbfeffed2f1a2fce0208989fcb53b539e58c2",
+      "url": "https://github.com/dumbsmile001/todo-manager/blob/b088e85ccbc7a2a8653d41bfed01b7aed408061d/include/task.h"
+    },
+    "src/main.cpp": {
+      "sha256": "2f68e64b31ae963618d6e322b2b3a3614aedd774dc53ff1ca81ce9795566b959",
+      "url": "https://github.com/dumbsmile001/todo-manager/blob/b088e85ccbc7a2a8653d41bfed01b7aed408061d/src/main.cpp"
+    },
+    "src/task.cpp": {
+      "sha256": "4a7d12960864fe76568eb8e3af610a97a15b92506e9f4e62333e765b8a7273a3",
+      "url": "https://github.com/dumbsmile001/todo-manager/blob/b088e85ccbc7a2a8653d41bfed01b7aed408061d/src/task.cpp"
+    }
+  }
+}
