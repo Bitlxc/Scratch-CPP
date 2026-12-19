@@ -1,4 +1,4 @@
 @echo off
 cd /d "%~dp0"
-call TestStage96.cmd || exit /b 1
-python -X utf8 scratch_nested97_test.py || exit /b 1
+call scripts\test\TestStage96.cmd || exit /b 1
+python -X utf8 -m tests.scratch_nested97_test || exit /b 1

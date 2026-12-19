@@ -9,6 +9,23 @@ def file_path(base,name):
  d=base/'files';p=d/name
  if d.resolve()!=d or p.resolve().parent!=d or p.is_symlink():raise ValueError('路径不允许')
  return p
+def source_path(base,name):
+ # Only canonical project-local source paths reach this endpoint. Keep writes flat.
+ if '/' not in name:
+  return file_path(base,name)
+ parts=name.split('/')
+ if len(parts)>33 or not re.fullmatch(r'[\w-]{1,80}\.(?:h|hpp|cpp)',parts[-1]):
+  raise ValueError('项目子目录仅可读取源码和头文件')
+ root=base/'files'
+ if root.resolve()!=root or root.is_symlink() or root.is_junction():raise ValueError('项目路径无效')
+ p=root
+ for i,part in enumerate(parts):
+  if i<len(parts)-1 and not re.fullmatch(r'[\w-]{1,80}',part):raise ValueError('无效头文件目录')
+  if re.fullmatch(r'(?:con|prn|aux|nul|com\d|lpt\d)',part.split('.')[0],re.I):raise ValueError('无效头文件名')
+  p=p/part
+  if p.is_symlink() or p.is_junction() or p.resolve()!=p:raise ValueError('头文件路径无效')
+ return p
+
 def write(path,data):
  if len(data)>524288:raise ValueError('超过 512 KiB')
  # Windows can briefly keep the previous image mapped after the process exits.
@@ -54,7 +71,7 @@ class Handler(BaseHTTPRequestHandler):
    if not 0<n<3200000:raise ValueError('请求大小无效')
    req=json.loads(self.rfile.read(n));result=''
    with self.server.lock:
-    p=file_path(base,req.get('file','main.s'))
+    p=(source_path if self.path=='/read' else file_path)(base,req.get('file','main.s'))
     if self.path in ('/getbytes','/putbytes'):
      if p.suffix!='.obj':raise ValueError('仅支持 obj')
      if self.path=='/getbytes':

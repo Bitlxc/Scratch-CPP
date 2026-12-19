@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "sb3": "782ce0be6df72eabfc74c661b5924fcd5155c0fe7ea1de1280b6a3bb0da8cd5f",
+  "images": [
+    "5f01013edbb3189cb6d9a5b6c020f060109f1d14070b7585cd4e563e113f0b70",
+    "89b55730899d11d32632493e0c58c1cc0033e52c9d64d6f5942ff9952e3063d8"
+  ],
+  "source_free_link": true,
+  "methods": {
+    "main": [],
+    "lib": []
+  },
+  "windows_exit": 0,
+  "vm_exit": 0,
+  "allocations": 0,
+  "handles": 0,
+  "stdout": "BCD3\nAB2\n00\n6568\nBB88\n6765\n35090\n",
+  "rejected": 7,
+  "upstream": "e5431fa6f5505e385c6f9367260717e9c47dc2ee",
+  "objects": 3,
+  "parser": "CPP/Common/CommandLineParser: Token 6664 「throw」: 需要 { · 行 432 列 55"
+}

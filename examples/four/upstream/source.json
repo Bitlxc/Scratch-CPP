@@ -1,0 +1,13 @@
+{
+  "repo": "flew96/4-in-row",
+  "commit": "8761946ad062988f4f1ed689bb68e5e511b9c15d",
+  "sha256": {
+    "src/main.cpp": "6869c2507abee12f787afffdfcea3d0b02e72844b41c5dbb529b2009b47011b3",
+    "src/game.cpp": "bac79e3d0cef7a45581e62956411e623ae4537e6c7a15194781a7429fb06b171",
+    "src/game.hpp": "b8892ee2816a1e73f74b128d9934e1559c7974700d1459d12a9748edbe4f1c27",
+    "src/ai.cpp": "609894cb9a0640db109995fd1c476606ce55e69bb9ec55a9ac941f535abed313",
+    "src/ai.hpp": "f9f86fc79d7ff8e877405cf26dfe5dad0108d9339a78fff1764d1d0fdf86d9cc",
+    "LICENSE": "b589dd7dbd2aa726f39210ab581656f26f947684089f9677c25aa79b9b0c9d0a",
+    "tests/tests.cpp": "852a783f7d8a6d159cd7f866ba28763ac0d055bda62c04ad1b3baf1b368aef5f"
+  }
+}

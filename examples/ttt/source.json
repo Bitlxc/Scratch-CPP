@@ -1,0 +1,9 @@
+{
+  "repo": "ms-tech-tape/mini_game",
+  "commit": "7d8767149fe44bcf17bb5ee6c56039a683e7f874",
+  "sha256": {
+    "main.cpp": "0b1be5408bf208f1af8bf05b6efa05b14183e0c7108409b51efa4814262ec31e",
+    "tic_tac_toe.cpp": "b55a7da7206c75548c37900a8a6a007282de6937676b2c6b36a6b0541de5773f",
+    "LICENSE": "cfc85ebd990491e6f4fcf2ce0bbad53e555569a5b2bd718440e650bcff202f05"
+  }
+}

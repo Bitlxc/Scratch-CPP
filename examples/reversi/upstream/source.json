@@ -1,0 +1,23 @@
+{
+  "repo": "mhmdin-2007/Othello",
+  "commit": "a637faef96b1cc7407e2342e91894045e3444a9d",
+  "sha256": {
+    "LICENSE": "de29b9a1b13e512c470b678653c4060302c4e6ab848057ec821c7ed67f1ced2a",
+    "include/Board.hpp": "fde7c50a6a61a068b32af93fbb3aec2a1a52f66ce0fde7773c60c08c84f4478a",
+    "include/Bot.hpp": "9aaf1626b9c0e77fc1b6799d434eafeca5d1dd726f39420959e803ee9663e4f9",
+    "include/Enums.hpp": "c62ffb109686d6509c33c8299cec497bca1701eb581cff6e5e0b36180e1949f7",
+    "include/FileManager.hpp": "e4cb588cfa24843aab503cbb35c163bad711bb34cbeea1a3afd786a49fb36e2f",
+    "include/GameManager.hpp": "7dd2cdf1266896dbc94e0393b524bda3f01da2fa6df272e4f9823759a4ebfcf3",
+    "include/InputHandler.hpp": "c72ff0d398658ec2d8c1ad4e9fb9d589180fb406415631be948d6d4e7993d19b",
+    "include/Menu.hpp": "7e02963f5b60100bcca7a410157c31c15c76656569271d47cd8992c893f9007b",
+    "include/Player.hpp": "b19ab8e9fea376af359ac1ca98258374ac99fb3b3ea50a2e2212e378cd6b9bd4",
+    "src/Board.cpp": "908363d1d1be4aec81eb65739e5011a28a7bb708b1bc9e174821d2ca54abe35d",
+    "src/Bot.cpp": "fc21da236dc7f24bc0dcf10681d5ec478cadd107b8fc9f14934be93b5c95af69",
+    "src/FileManager.cpp": "1a50e47b460b5400fa4f6a91ad6c53600deb2fb8428809de7773c2c63b5142de",
+    "src/GameManager.cpp": "c7d9a8414ae5580d72e17fe0b67f08e84d785eba02727719ae17a8ce7f29e600",
+    "src/InputHandler.cpp": "e0bd152f6e43570522682b472d0cb1f993dc5e5e06a1b2b0fa226d4dfe66c86c",
+    "src/Menu.cpp": "4a6255d480b53d9862c9d3a7f172a7efeaf4099783f4a78c74eb320120b332ba",
+    "src/Player.cpp": "52ed021c384bf63645c4d0c4ce5d079d201ddcb40441ea78cb87f40cbfd728b6",
+    "src/main.cpp": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}

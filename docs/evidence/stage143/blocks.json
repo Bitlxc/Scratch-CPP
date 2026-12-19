@@ -1,0 +1,37 @@
+{
+  "before": {
+    "Stage": {
+      "blocks": 54334,
+      "shadow": 2005,
+      "procedures": 988
+    },
+    "Block VM": {
+      "blocks": 12001,
+      "shadow": 193,
+      "procedures": 78
+    },
+    "total": {
+      "blocks": 66335,
+      "shadow": 2198,
+      "procedures": 1066
+    }
+  },
+  "after": {
+    "Stage": {
+      "blocks": 54737,
+      "shadow": 2016,
+      "procedures": 993
+    },
+    "Block VM": {
+      "blocks": 12001,
+      "shadow": 193,
+      "procedures": 78
+    },
+    "total": {
+      "blocks": 66738,
+      "shadow": 2209,
+      "procedures": 1071
+    }
+  },
+  "sb3": "782ce0be6df72eabfc74c661b5924fcd5155c0fe7ea1de1280b6a3bb0da8cd5f"
+}

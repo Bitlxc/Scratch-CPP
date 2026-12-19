@@ -1,0 +1,8 @@
+{
+  "repo": "chihebabiza/cpp-math-quiz-game",
+  "commit": "e0cca615d1963e2b37f6b338b7c452221094f04b",
+  "sha256": {
+    "LICENSE": "96419392e13e4f20cb53821e5614544b89b4ca3c45df3f8834b2126a1a16dc01",
+    "game.cpp": "d42be5cec566bace85e193acf711cf0fa12f7080f2a46c029e0c500b3ac2ba1e"
+  }
+}

@@ -1,0 +1,4 @@
+{
+  "city": "杭州", "items": [true, false, null, -0.25e+3],
+  "message": "hello  world \uD83D\uDE00"
+}

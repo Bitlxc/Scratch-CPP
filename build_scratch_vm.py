@@ -1,9 +1,10 @@
 """Build the VM sprite. Python translates this restricted notation to real Scratch
 blocks only at build time. No CPU or host primitives are registered in the VM."""
-import ast,sys,zipfile,json,hashlib,copy
+import os,ast,sys,zipfile,json,hashlib,copy
 from pathlib import Path
-import sb3 as b
-from sb3 import *
+ROOT=Path(__file__).resolve().parent
+from compiler import sb3 as b
+from compiler.sb3 import *
 sys.setrecursionlimit(10000)
 def v(n):return V('VM.'+n)
 def ls(n):return 'VM.'+n
@@ -132,14 +133,14 @@ def write_project(z, doc, assets):
  for key in sorted(assets):member(key,assets[key])
 
 def build():
- emit(Path('scratch_cpu.blocks').read_text(encoding='utf8'))
- emit(Path('scratch_runtime.blocks').read_text(encoding='utf8'))
- emit(Path('scratch_display.blocks').read_text(encoding='utf8'))
+ emit((ROOT/'vm/scratch_cpu.blocks').read_text(encoding='utf8'))
+ emit((ROOT/'vm/scratch_runtime.blocks').read_text(encoding='utf8'))
+ emit((ROOT/'vm/scratch_display.blocks').read_text(encoding='utf8'))
  assert calls<=set(procedures.items()),calls-set(procedures.items())
  # Build the current compiler in isolation, leaving the archived editor project intact.
  import tempfile,subprocess
  with tempfile.TemporaryDirectory() as tmp:
-  subprocess.run([sys.executable,'-X','utf8',str(Path(__file__).resolve().with_name('generate.py'))],cwd=tmp,check=True)
+  subprocess.run([sys.executable,'-X','utf8','-m','compiler.generate'],cwd=tmp,env=dict(os.environ,PYTHONPATH=str(ROOT)),check=True)
   with zipfile.ZipFile(Path(tmp)/'Compiler.sb3') as z:
    doc=json.loads(z.read('project.json'));stage=doc['targets'][0];assets={k:z.read(k) for k in z.namelist() if k!='project.json'}
  # Stage variables are global. The invisible sprite owns the stack and uses native pen blocks.
@@ -172,6 +173,9 @@ def build():
    write_project(z,doc,assets)
  print('VM:',len(blocks),'blocks',len(procedures),'procedures')
 initial={'ascii':[chr(i) for i in range(256)],'hex':list('0123456789abcdef'),'pow2':[str(2**i) for i in range(64)]}
+# Map one UTF-16 unit at a time. Multi-character uppercase expansions do not fit.
+from vm.upper138 import uppercase_pairs
+initial['upperFrom138'],initial['upperTo138']=uppercase_pairs()
 
 from PIL import Image,ImageFont,ImageDraw
 font=ImageFont.truetype('consola.ttf',17)

@@ -1,0 +1,3 @@
+https://registry.npmjs.org/csv-spectrum/-/csv-spectrum-2.0.0.tgz
+SHA256 002a6a938bf51ceb26af7b760f5c1b54baca4820b0e9142f135619210c93d021
+https://github.com/max-mapper/csv-spectrum

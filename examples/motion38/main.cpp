@@ -1,0 +1,116 @@
+#include <iostream>
+struct Vec {
+    double x; double y;
+    Vec(double a=0,double b=0):x(a),y(b){}
+    Vec operator+(const Vec& v) const {Vec r(x+v.x,y+v.y);return r;}
+    Vec operator-(const Vec& v) const {Vec r(x-v.x,y-v.y);return r;}
+    Vec operator*(double scale) const {Vec r(x*scale,y*scale);return r;}
+    Vec operator/(double scale) const {Vec r(x/scale,y/scale);return r;}
+    bool operator==(const Vec& v) const {return x==v.x && y==v.y;}
+};
+int main(){
+    Vec a(3,1.5);Vec b(0.5,4);Vec zero;
+    Vec v=(a*2.5+b/2)-(b*0.5+a/4.0);
+    Vec expected(6.75,3.375);
+    int match=v==expected;
+    std::cout<<v.x<<" "<<v.y<<" "<<match<<std::endl;
+    Vec p=zero;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    p=p+a/2;
+    std::cout<<p.x<<" "<<p.y<<" "<<a.y<<std::endl;
+    return 0;
+}

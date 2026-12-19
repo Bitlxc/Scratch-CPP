@@ -1,9 +1,0 @@
-Scratch C++  /  Windows x64
-
-1. 将整个 ZIP 解压到有写入权限的目录，双击 Start.cmd，保留命令窗口。
-2. 浏览器打开后点击绿旗。程序会编译 files/main.cpp 并在舞台内运行。
-3. 用文本编辑器修改 files/main.cpp，以 UTF-8 保存，再点绿旗。
-4. 生成的原生程序位于 out/main.exe。只在 Windows 上运行可信源码的产物。
-5. 使用完毕关闭命令窗口。浏览器没有自动打开时，复制窗口中的本地地址。
-
-无需安装 Python 或 C++ 工具链。请使用 Edge 或 Chrome。更多说明见 README.md。

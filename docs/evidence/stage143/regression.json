@@ -1,0 +1,76 @@
+{
+  "passed": true,
+  "sb3": "782ce0be6df72eabfc74c661b5924fcd5155c0fe7ea1de1280b6a3bb0da8cd5f",
+  "results": {
+    "143": {
+      "images": [
+        "5f01013edbb3189cb6d9a5b6c020f060109f1d14070b7585cd4e563e113f0b70",
+        "89b55730899d11d32632493e0c58c1cc0033e52c9d64d6f5942ff9952e3063d8"
+      ],
+      "windows_exit": 0,
+      "vm_exit": 0,
+      "allocations": 0,
+      "handles": 0,
+      "rejected": 7,
+      "stdout": "BCD3\nAB2\n00\n6568\nBB88\n6765\n35090\n",
+      "parser": "CPP/Common/CommandLineParser: Token 6664 「throw」: 需要 { · 行 432 列 55",
+      "objects": 3
+    },
+    "140": {
+      "images": [
+        "5d411aed0a36cb3e374d9a6a9445b67dea8a449fe8841d2e9c960214813585ef",
+        "71a1aa65628425b0f211b6a914be603e97b54bf7f80008baf789c93429f14bed"
+      ],
+      "windows_exit": 0,
+      "vm_exit": 0,
+      "allocations": 0,
+      "handles": 0,
+      "rejected": 7,
+      "stdout": "C1\nC+2\nC++\nCZ\n8833\n",
+      "parser": "CPP/Common/CommandLineParser: Token 6664 「throw」: 需要 { · 行 432 列 55",
+      "objects": 3
+    },
+    "141": {
+      "images": [
+        "8cb7abd827224d34291213406766c019905cdc848d522ddeb9bf210ab606ffc2",
+        "a90e611dfc51a82f7b9f20b9e2cf123bcb94e5002cf1f820b2eb21a28379393e"
+      ],
+      "windows_exit": 0,
+      "vm_exit": 0,
+      "allocations": 0,
+      "handles": 0,
+      "rejected": 8,
+      "stdout": "65\n66\n0\n88\n8866\n3590\n",
+      "parser": "CPP/Common/CommandLineParser: Token 6664 「throw」: 需要 { · 行 432 列 55",
+      "objects": 3
+    },
+    "142": {
+      "images": [
+        "7fffe7a5a9ed1fd36e65b6eb70ce677305b7a50990c088a28e2f15469404f5f0",
+        "e0e946577ba478b1f6cdbc7da73316620ffdc98119baa088dfa4a881587d986b"
+      ],
+      "windows_exit": 0,
+      "vm_exit": 0,
+      "allocations": 0,
+      "handles": 0,
+      "rejected": 9,
+      "stdout": "65\n66\n66\n67\n66\n67\n65\n66\n66\n88\n8866\n35090\n",
+      "parser": "CPP/Common/CommandLineParser: Token 6664 「throw」: 需要 { · 行 432 列 55",
+      "objects": 3
+    },
+    "139": {
+      "images": [
+        "027a43f218dafb646c7376595da158bde93cdeda398b0f2fabf42d878fc01aa1",
+        "57ad0c06c1ecf5a631166ef67d76a799d858b19a269666f22f5ab03e224920a2"
+      ],
+      "windows_exit": 0,
+      "vm_exit": 0,
+      "allocations": 0,
+      "handles": 0,
+      "rejected": 5,
+      "stdout": "131\n88\n20013\n1027\n90\n937\n71\n1\n72\n75076\n73074\n",
+      "parser": "CPP/Common/CommandLineParser: Token 6664 「throw」: 需要 { · 行 432 列 55",
+      "objects": 3
+    }
+  }
+}
